@@ -15,6 +15,8 @@ This repository is a **Claude Code skill** and a complete distribution of the wo
 
 The workbench is plain Node.js files and scripts. **No npm dependencies, no build step.**
 
+![Workbench](docs/screenshot-board.png)
+
 ---
 
 ## What problem does it solve?
@@ -129,12 +131,28 @@ node bin/hub.mjs check
 
 ---
 
+## Tests
+
+Node 18+ ships a test runner; no npm install needed:
+
+```bash
+node --test tests/hub.test.mjs
+```
+
+It covers the handoff protocol in `hub.mjs`: job creation and id rules, state transitions,
+fuzzy id matching, the decision rule (accepting a FAIL review requires a reason), and
+`list` / `show` output. CI runs the same suite on Linux and Windows × Node 18/20/22.
+
+---
+
 ## Using the workbench
 
 ### Visual console
 
 `bin\studio.cmd` starts a server on a random local port and opens a browser with a one-time
 access token:
+
+![Job drawer: spec / impl / review / decision](docs/screenshot-drawer.png)
 
 - **New workspace**: pick a directory → register collaboration docs → optionally create the first job
 - **Add job**: attach a job to an existing workspace with a complete spec (background,

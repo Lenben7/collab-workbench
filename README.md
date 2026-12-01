@@ -5,6 +5,8 @@
 > 让 Claude(策划/裁决)、DSH(实现)、Codex(审查)通过**文件交接**完成一个完整任务,
 > 并附带一个只监听本机的可视化工作台。设计 → 实现 → 审查 → 裁决,全程留痕。
 
+![工作台界面](docs/screenshot-board.png)
+
 这是一个 **Claude Code skill**,同时也是一个完整的工作台发行包:
 
 - `SKILL.md` + `scripts/setup.mjs` —— 让 Claude 帮你安装、迁移、体检
@@ -121,9 +123,25 @@ node bin/hub.mjs check
 
 ---
 
+## 测试
+
+Node 18+ 自带测试运行器,不需要 npm install:
+
+```bash
+node --test tests/hub.test.mjs
+```
+
+覆盖 `hub.mjs` 的文件交接协议:建任务与 id 规则、状态流转、id 模糊匹配、裁决规则
+(审查 FAIL 时接受必须写理由)、`list` / `show` 输出。CI 在 Linux 和 Windows × Node 18/20/22
+六个组合上跑同一套用例。
+
+---
+
 ## 工作台怎么用
 
 ### 图形界面
+
+![任务抽屉:规格 / 交付 / 审查 / 裁决](docs/screenshot-drawer.png)
 
 `bin\studio.cmd` 会在本机随机端口启动服务并打开浏览器(带一次性访问令牌):
 
