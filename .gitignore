@@ -1,0 +1,5 @@
+config.json
+workbench.config.json
+*.zip
+node_modules/
+.tmp/
