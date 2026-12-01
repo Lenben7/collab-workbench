@@ -1,5 +1,7 @@
 # collab-workbench
 
+> [English](README.en.md) | 简体中文
+
 > 让 Claude(策划/裁决)、DSH(实现)、Codex(审查)通过**文件交接**完成一个完整任务,
 > 并附带一个只监听本机的可视化工作台。设计 → 实现 → 审查 → 裁决,全程留痕。
 
@@ -47,7 +49,9 @@ draft → ready → impl → review → reviewed → accepted
 ```
 collab-workbench/
 ├── SKILL.md                    Claude Code skill 的入口说明
-├── README.md                   本文件
+├── README.md                   中文说明
+├── README.en.md                English README
+├── LICENSE                     MIT
 ├── config.example.json         skill 默认配置示例
 ├── scripts/
 │   └── setup.mjs               install / export / sync / doctor / configure
@@ -259,4 +263,4 @@ node scripts/setup.mjs doctor
 
 ## License
 
-暂未指定。如需分发或商用,请先联系作者确认。
+MIT,见 [LICENSE](LICENSE)。
