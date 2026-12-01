@@ -1,0 +1,1022 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>协作工作台</title>
+<style>
+  /* Cyberpunk Neon —— 依据 stylekit.top「赛博朋克霓虹」规范
+     近黑底 + 青色主光 + 品红对抗色;无普通投影,只用辉光;
+     4px 扫描线、全等宽宽字距、圆角 ≤8px。 */
+  :root {
+    --bg: #0a0a0f;
+    --bg-deep: #05050a;
+    --panel: rgba(0, 255, 255, .04);
+    --panel-strong: rgba(0, 255, 255, .08);
+    --cyan: #00ffff;
+    --cyan-dim: rgba(0, 255, 255, .30);
+    --cyan-mid: rgba(0, 255, 255, .60);
+    --magenta: #ff00ff;
+    --yellow: #ffff00;
+    --green: #00ff00;
+    --red: #ff0506;
+    --text: #e0ffff;
+    --text-soft: rgba(224, 255, 255, .72);
+    --slate: rgba(224, 255, 255, .46);
+    --border: var(--cyan-dim);
+    --border-strong: var(--cyan-mid);
+    --focus: var(--cyan);
+    --shadow-sm: 0 0 12px rgba(0, 255, 255, .10);
+    --shadow-md: 0 0 16px rgba(0, 255, 255, .16);
+    --r-card: 4px;
+    --r: 4px;
+    --r-btn: 2px;
+    --r-panel: 8px;
+    --font: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, "SF Mono", "Courier New", "Microsoft YaHei", monospace;
+    --mono: ui-monospace, "Cascadia Mono", Consolas, "SF Mono", "Courier New", "Microsoft YaHei", monospace;
+    --glow-cyan: 0 0 12px rgba(0, 255, 255, .50);
+    --glow-cyan-lg: 0 0 24px rgba(0, 255, 255, .50);
+    --glow-magenta: 0 0 20px rgba(255, 0, 255, .45);
+    --glow-text: 0 0 8px rgba(0, 255, 255, .60);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); }
+  body {
+    min-height: 100vh;
+    background:
+      radial-gradient(900px 520px at 10% -12%, rgba(0, 255, 255, .10), transparent 62%),
+      radial-gradient(760px 480px at 102% 4%, rgba(255, 0, 255, .08), transparent 62%),
+      var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 14px;
+    line-height: 1.6;
+    letter-spacing: .02em;
+    -webkit-font-smoothing: antialiased;
+  }
+  /* 固定网格底纹(不拦点击) */
+  body::before {
+    content: ""; position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    background-image:
+      linear-gradient(rgba(0, 255, 255, .035) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0, 255, 255, .035) 1px, transparent 1px);
+    background-size: 48px 48px;
+    -webkit-mask-image: radial-gradient(ellipse at 50% 0%, #000 0%, transparent 78%);
+    mask-image: radial-gradient(ellipse at 50% 0%, #000 0%, transparent 78%);
+    opacity: .7;
+  }
+  /* CRT 扫描线:每 4px 一条 1px 青线 */
+  body::after {
+    content: ""; position: fixed; inset: 0; z-index: 9999; pointer-events: none;
+    background: repeating-linear-gradient(0deg, rgba(0, 255, 255, .04) 0 1px, transparent 1px 4px);
+    opacity: .6;
+  }
+  ::selection { background: var(--cyan); color: #000; }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: var(--bg-deep); }
+  ::-webkit-scrollbar-thumb { background: rgba(0, 255, 255, .25); border: 2px solid var(--bg-deep); border-radius: 0; }
+  ::-webkit-scrollbar-thumb:hover { background: rgba(0, 255, 255, .45); }
+
+  .app { position: relative; z-index: 1; max-width: 1280px; margin: 0 auto; padding: 0 16px 96px; }
+
+  /* 顶部导航 */
+  .bar {
+    position: relative;
+    height: 64px; display: flex; align-items: center; justify-content: space-between; gap: 24px;
+    border-bottom: 1px solid var(--border); margin-bottom: 32px;
+  }
+  .bar::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px;
+    background: linear-gradient(90deg, var(--cyan), transparent 38%, transparent 62%, var(--magenta));
+    opacity: .55;
+  }
+  .brand {
+    display: flex; align-items: center; gap: 12px;
+    font-size: 18px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase;
+    color: var(--cyan);
+    text-shadow: 2px 0 rgba(255, 0, 255, .45), -2px 0 rgba(0, 255, 255, .45), var(--glow-text);
+    animation: glitchShift 6s steps(1) infinite;
+  }
+  .brand i {
+    width: 34px; height: 34px; border-radius: 2px; display: grid; place-items: center;
+    background: rgba(0, 255, 255, .08); color: var(--cyan); font-style: normal; font-size: 14px;
+    border: 1px solid var(--cyan-mid);
+    box-shadow: var(--glow-cyan), inset 0 0 12px rgba(0, 255, 255, .15);
+    animation: pulseGlow 3s ease-in-out infinite;
+  }
+  .path {
+    display: flex; align-items: center; gap: 8px; color: var(--slate);
+    font-size: 11px; font-weight: 700; letter-spacing: .10em; text-transform: uppercase; max-width: 56%;
+  }
+  .path code {
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font-family: var(--mono); font-size: 11px; color: var(--text-soft);
+    text-transform: none;
+  }
+  .path .dot {
+    width: 6px; height: 6px; border-radius: 0; background: var(--green);
+    box-shadow: 0 0 8px var(--green); flex: none;
+    animation: blink 1.6s steps(1) infinite;
+  }
+
+  /* 工具栏 */
+  .toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 24px; flex-wrap: wrap; }
+  .toolbar .spacer { flex: 1; }
+  .chips { display: flex; gap: 4px; }
+  .chip {
+    padding: 6px 12px; border-radius: 2px; border: 1px solid transparent; background: transparent;
+    color: var(--slate); font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase;
+    cursor: pointer; box-shadow: none;
+    transition: background 150ms ease-out, color 150ms ease-out, border-color 150ms ease-out, box-shadow 150ms ease-out;
+  }
+  .chip:hover { background: rgba(0, 255, 255, .06); color: var(--cyan); border-color: var(--cyan-dim); box-shadow: none; }
+  .chip.on {
+    background: rgba(0, 255, 255, .12); color: var(--cyan); border-color: var(--cyan-mid); font-weight: 700;
+    box-shadow: 0 0 12px rgba(0, 255, 255, .25), inset 0 0 12px rgba(0, 255, 255, .08);
+    text-shadow: var(--glow-text);
+  }
+
+  /* 霓虹按钮:透明底、2px 描边、2px 圆角、只发光 */
+  button {
+    padding: 8px 16px; border-radius: var(--r-btn); border: 1px solid var(--border);
+    background: transparent; color: var(--text-soft);
+    font-family: var(--font); font-size: 12px; font-weight: 700; line-height: 1.5;
+    letter-spacing: .14em; text-transform: uppercase;
+    cursor: pointer; box-shadow: none;
+    transition: background 150ms ease-out, border-color 150ms ease-out, box-shadow 150ms ease-out,
+                color 150ms ease-out, transform 80ms ease-out;
+  }
+  button:hover {
+    border-color: var(--cyan-mid); color: var(--cyan); background: rgba(0, 255, 255, .06);
+    box-shadow: 0 0 12px rgba(0, 255, 255, .28);
+  }
+  button:active { transform: translateY(1px); box-shadow: 0 0 6px rgba(0, 255, 255, .20); }
+  button:focus-visible { outline: 1px solid var(--cyan); outline-offset: 2px; box-shadow: 0 0 12px rgba(0, 255, 255, .35); }
+  button:disabled { opacity: .35; cursor: not-allowed; transform: none; box-shadow: none; }
+  button.primary {
+    background: transparent; border: 2px solid var(--cyan); color: var(--cyan);
+    box-shadow: var(--glow-cyan); text-shadow: var(--glow-text); padding: 9px 22px;
+  }
+  button.primary:hover { background: rgba(0, 255, 255, .12); border-color: var(--cyan); color: #fff; box-shadow: var(--glow-cyan-lg); }
+  button.primary:active { background: rgba(0, 255, 255, .20); box-shadow: 0 0 6px rgba(0, 255, 255, .45); }
+  button.ghost { background: transparent; border-color: transparent; box-shadow: none; color: var(--slate); }
+  button.ghost:hover { background: rgba(0, 255, 255, .06); color: var(--cyan); border-color: transparent; box-shadow: none; }
+  button.sm { padding: 5px 10px; font-size: 10px; border-radius: 2px; }
+
+  /* 任务卡:青色 4% 填充、1px 30% 描边、4px 圆角、hover 辉光 */
+  .list { display: flex; flex-direction: column; gap: 12px; }
+  .task {
+    position: relative; display: flex; align-items: center; gap: 16px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: var(--r-card);
+    padding: 20px; cursor: pointer; box-shadow: none;
+    transition: background 150ms ease-out, border-color 150ms ease-out, box-shadow 150ms ease-out;
+  }
+  .task::before {
+    content: ""; position: absolute; left: -1px; top: -1px; width: 10px; height: 10px;
+    border-top: 2px solid var(--cyan); border-left: 2px solid var(--cyan);
+    opacity: .55; transition: opacity 150ms ease-out;
+  }
+  .task::after {
+    content: ""; position: absolute; right: -1px; bottom: -1px; width: 10px; height: 10px;
+    border-bottom: 2px solid var(--magenta); border-right: 2px solid var(--magenta);
+    opacity: .30;
+  }
+  .task:hover {
+    background: var(--panel-strong); border-color: var(--cyan-mid);
+    box-shadow: 0 0 16px rgba(0, 255, 255, .16), inset 0 0 24px rgba(0, 255, 255, .04);
+  }
+  .task:hover::before { opacity: 1; }
+  .task-body { flex: 1; min-width: 0; }
+  .task-title {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    font-size: 16px; font-weight: 700; letter-spacing: .05em; margin-bottom: 4px;
+    color: var(--text); text-shadow: 0 0 8px rgba(0, 255, 255, .25);
+  }
+  .task-meta {
+    display: flex; gap: 12px; flex-wrap: wrap; font-size: 11px; color: var(--slate);
+    font-weight: 700; letter-spacing: .12em; text-transform: uppercase;
+  }
+  .task-meta .jid { font-family: var(--mono); font-size: 10px; color: rgba(0, 255, 255, .55); text-transform: none; }
+  .task-actions { display: flex; gap: 6px; flex: none; }
+
+  /* 状态标签:方角、描边、LED 方点 */
+  .tag {
+    display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border-radius: 2px;
+    font-size: 11px; font-weight: 700; white-space: nowrap; letter-spacing: .12em; text-transform: uppercase;
+    background: rgba(0, 255, 255, .06); color: var(--cyan); border: 1px solid rgba(0, 255, 255, .35);
+  }
+  .tag::before { content: ""; width: 5px; height: 5px; border-radius: 0; background: currentColor; box-shadow: 0 0 6px currentColor; }
+  .tag.draft, .tag.ready, .tag.revise { background: rgba(255, 255, 0, .06); color: var(--yellow); border-color: rgba(255, 255, 0, .35); }
+  .tag.impl, .tag.review, .tag.reviewed { background: rgba(0, 255, 255, .06); color: var(--cyan); border-color: rgba(0, 255, 255, .35); }
+  .tag.accepted, .tag.verdict-pass { background: rgba(0, 255, 0, .06); color: var(--green); border-color: rgba(0, 255, 0, .35); }
+  .tag.rejected, .tag.verdict-fail { background: rgba(255, 5, 6, .08); color: #ff5a5c; border-color: rgba(255, 5, 6, .45); }
+  .tag.claude { background: rgba(255, 0, 255, .07); color: var(--magenta); border-color: rgba(255, 0, 255, .38); }
+
+  /* 空状态 */
+  .empty {
+    text-align: center; padding: 64px 24px; color: var(--slate); letter-spacing: .06em;
+    border: 1px dashed var(--border); border-radius: var(--r-card); background: var(--panel);
+  }
+  .empty b {
+    display: block; font-size: 16px; font-weight: 700; color: var(--cyan);
+    text-shadow: var(--glow-text); margin-bottom: 6px; letter-spacing: .12em;
+  }
+
+  /* 执行面板 */
+  .panel {
+    position: relative;
+    background: var(--panel); border: 1px solid var(--border); border-radius: var(--r-panel);
+    padding: 20px; margin-bottom: 24px;
+    box-shadow: 0 0 24px rgba(0, 255, 255, .06), inset 0 0 32px rgba(0, 255, 255, .03);
+  }
+  .panel::before {
+    content: ""; position: absolute; left: -1px; top: -1px; width: 12px; height: 12px;
+    border-top: 2px solid var(--cyan); border-left: 2px solid var(--cyan);
+  }
+  .panel-head { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+  .panel-head h3 {
+    margin: 0; font-size: 18px; font-weight: 700; letter-spacing: .08em; flex: 1;
+    color: var(--cyan); text-shadow: var(--glow-text);
+  }
+  .steps {
+    display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px;
+    font-size: 12px; color: var(--text-soft); letter-spacing: .04em;
+  }
+  .steps .ok { color: var(--green); font-weight: 700; text-shadow: 0 0 8px rgba(0, 255, 0, .50); }
+  .steps .err { color: #ff5a5c; font-weight: 700; text-shadow: 0 0 8px rgba(255, 5, 6, .50); }
+  .log {
+    margin: 0; padding: 16px; background: var(--bg-deep); color: #b9ffff; border-radius: 2px;
+    border: 1px solid rgba(0, 255, 255, .22);
+    font: 12px/1.7 var(--mono); max-height: 300px; overflow: auto;
+    white-space: pre-wrap; word-break: break-word;
+    box-shadow: inset 0 0 32px rgba(0, 255, 255, .04);
+  }
+  .log .dsh { color: #7df9ff; }
+  .log .review { color: #ff9df5; }
+  .log .claude { color: #86ff9d; }
+  .log-tools { display: flex; gap: 8px; margin-top: 12px; align-items: center; }
+  .log-tools .spacer { flex: 1; }
+
+  /* 弹窗 */
+  .modal { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 24px; }
+  .modal-mask { position: absolute; inset: 0; background: rgba(2, 2, 8, .78); backdrop-filter: blur(2px); }
+  .dialog {
+    position: relative; width: min(560px, 100%); max-height: 88vh; overflow: auto;
+    background: linear-gradient(180deg, rgba(0, 255, 255, .05), rgba(0, 0, 0, 0) 38%), var(--bg);
+    border: 1px solid var(--cyan-mid); border-radius: var(--r-panel);
+    padding: 24px; animation: rise 180ms ease-out;
+    box-shadow: 0 0 40px rgba(0, 255, 255, .14), 0 0 80px rgba(255, 0, 255, .06);
+  }
+  .dialog::before {
+    content: ""; position: absolute; inset: 6px; border: 1px solid rgba(0, 255, 255, .10);
+    pointer-events: none;
+  }
+  @keyframes rise { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+  .dialog h3 {
+    margin: 0 0 6px; font-size: 24px; font-weight: 700; letter-spacing: .06em;
+    color: var(--cyan); text-shadow: var(--glow-text);
+  }
+  .dialog .sub { color: var(--slate); font-size: 12px; margin: 0 0 24px; letter-spacing: .03em; }
+  .dialog .foot { display: flex; gap: 8px; justify-content: flex-end; margin-top: 24px; }
+  .dialog .foot .spacer { flex: 1; }
+
+  /* 表单:终端输入框 */
+  label {
+    display: block; font-size: 11px; font-weight: 700; color: var(--cyan);
+    margin: 0 0 6px; letter-spacing: .14em; text-transform: uppercase;
+    text-shadow: 0 0 6px rgba(0, 255, 255, .30);
+  }
+  .field { margin-bottom: 16px; }
+  input[type=text], textarea, select {
+    width: 100%; padding: 9px 12px; border: 1px solid rgba(0, 255, 255, .40); border-radius: 2px;
+    background: var(--bg-deep); color: var(--text);
+    font-family: var(--mono); font-size: 14px; line-height: 1.5;
+    outline: none; caret-color: var(--cyan);
+    box-shadow: inset 0 0 12px rgba(0, 255, 255, .04);
+    transition: border-color 150ms ease-out, box-shadow 150ms ease-out, background 150ms ease-out;
+  }
+  input[type=text]::placeholder, textarea::placeholder {
+    color: rgba(224, 255, 255, .28); font-size: 12px; letter-spacing: .04em;
+  }
+  input[type=text]:focus, textarea:focus, select:focus {
+    border-color: var(--cyan);
+    box-shadow: 0 0 12px rgba(0, 255, 255, .35), inset 0 0 12px rgba(0, 255, 255, .06);
+    background: #070710;
+  }
+  select option { background: var(--bg); color: var(--text); }
+  textarea { min-height: 96px; resize: vertical; font-size: 13px; }
+  .row { display: flex; gap: 8px; }
+  .row > input, .row > select { flex: 1; min-width: 0; }
+  .hint { font-size: 11px; color: var(--slate); margin-top: 6px; font-weight: 400; letter-spacing: .03em; }
+  .check {
+    display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 400;
+    color: var(--text-soft); margin-bottom: 16px; letter-spacing: .04em;
+  }
+  .check input { accent-color: var(--cyan); }
+
+  /* 裁决结论条 */
+  .verdict {
+    display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-radius: 2px;
+    margin-bottom: 16px; font-size: 12px; font-weight: 700; letter-spacing: .08em;
+    text-transform: uppercase; border: 1px solid var(--border);
+  }
+  .verdict.pass { background: rgba(0, 255, 0, .06); color: var(--green); border-color: rgba(0, 255, 0, .35); }
+  .verdict.fail { background: rgba(255, 5, 6, .07); color: #ff5a5c; border-color: rgba(255, 5, 6, .40); }
+  .verdict.unknown { background: rgba(224, 255, 255, .03); color: var(--slate); border-color: var(--border); }
+  .verdict small { font-weight: 400; opacity: .80; letter-spacing: .04em; text-transform: none; }
+
+  /* 详情抽屉 */
+  .drawer { position: fixed; inset: 0; z-index: 45; display: flex; justify-content: flex-end; }
+  .drawer-mask { position: absolute; inset: 0; background: rgba(2, 2, 8, .70); }
+  .drawer-panel {
+    position: relative; width: min(720px, 94vw); height: 100%; background: var(--bg);
+    border-left: 1px solid var(--cyan-mid); display: flex; flex-direction: column;
+    box-shadow: -16px 0 48px rgba(0, 255, 255, .12); animation: slide 180ms ease-out;
+  }
+  @keyframes slide { from { transform: translateX(16px); opacity: .7; } to { transform: none; opacity: 1; } }
+  .drawer-head { display: flex; align-items: center; gap: 12px; padding: 20px 24px 12px; }
+  .drawer-head h3 {
+    margin: 0; font-size: 18px; font-weight: 700; flex: 1; letter-spacing: .04em;
+    color: var(--cyan); text-shadow: var(--glow-text);
+  }
+  .tabs { display: flex; gap: 4px; padding: 0 24px; border-bottom: 1px solid var(--border); }
+  .tab {
+    border: 0; background: transparent; box-shadow: none; padding: 8px 12px;
+    font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase;
+    color: var(--slate); border-bottom: 2px solid transparent; border-radius: 0; margin-bottom: -1px;
+  }
+  .tab:hover { background: transparent; color: var(--cyan); transform: none; box-shadow: none; }
+  .tab.on { color: var(--cyan); border-bottom-color: var(--cyan); font-weight: 700; text-shadow: var(--glow-text); }
+  .drawer-panel pre {
+    flex: 1; overflow: auto; margin: 0; padding: 20px 24px; background: transparent;
+    font: 13px/1.75 var(--mono); white-space: pre-wrap; word-break: break-word; color: var(--text-soft);
+  }
+  .drawer-foot { padding: 12px 24px; border-top: 1px solid var(--border); display: flex; gap: 8px; justify-content: flex-end; }
+
+  /* Toast */
+  .toasts { position: fixed; right: 24px; bottom: 24px; display: flex; flex-direction: column; gap: 8px; z-index: 60; }
+  .toast {
+    padding: 12px 16px; border-radius: 2px; background: var(--bg);
+    border: 1px solid var(--cyan-mid); box-shadow: 0 0 20px rgba(0, 255, 255, .20);
+    font-size: 12px; font-weight: 700; letter-spacing: .06em; max-width: 380px; animation: rise 160ms ease-out;
+  }
+  .toast.err { color: #ff5a5c; border-color: rgba(255, 5, 6, .60); box-shadow: 0 0 20px rgba(255, 5, 6, .22); }
+  .toast.ok { color: var(--green); border-color: rgba(0, 255, 0, .50); box-shadow: 0 0 20px rgba(0, 255, 0, .18); }
+
+  .hidden { display: none !important; }
+  .muted { color: var(--slate); }
+
+  @keyframes blink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: .25; } }
+  @keyframes pulseGlow {
+    0%, 100% { box-shadow: 0 0 10px rgba(0, 255, 255, .35), inset 0 0 12px rgba(0, 255, 255, .12); }
+    50% { box-shadow: 0 0 20px rgba(0, 255, 255, .55), inset 0 0 16px rgba(0, 255, 255, .20); }
+  }
+  @keyframes glitchShift {
+    0%, 92%, 100% { transform: none; }
+    93% { transform: translateX(-1px); }
+    94% { transform: translateX(1px); }
+    95% { transform: translateX(-2px); }
+    96% { transform: translateX(2px); }
+    97% { transform: none; }
+  }
+
+  @media (prefers-reduced-motion: reduce) { * { animation-duration: .001ms !important; transition-duration: .001ms !important; } }
+  @media (max-width: 640px) {
+    .app { padding: 0 16px 64px; }
+    .task { align-items: flex-start; flex-direction: column; }
+    .task-actions { width: 100%; }
+    .path { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="bar">
+    <div class="brand"><i>◆</i> 协作工作台</div>
+    <div class="path"><span class="dot"></span><code id="rootpath">连接中…</code></div>
+  </header>
+
+  <div class="toolbar">
+    <button class="primary" id="btnNewWs">新建工作区</button>
+    <button id="btnNewTask">追加任务</button>
+    <span class="spacer"></span>
+    <div class="chips" id="chips">
+      <button class="chip on" data-filter="all">全部</button>
+      <button class="chip" data-filter="active">进行中</button>
+      <button class="chip" data-filter="reviewed">待裁决</button>
+      <button class="chip" data-filter="done">已结束</button>
+    </div>
+  </div>
+
+  <section class="panel hidden" id="runpanel">
+    <div class="panel-head">
+      <h3>执行 <span class="muted" id="runJob"></span></h3>
+      <button class="sm ghost" id="btnRunClose">关闭</button>
+    </div>
+    <div class="steps" id="steps"></div>
+    <div id="runActions" style="display:flex;gap:8px;margin-bottom:12px"></div>
+    <pre class="log" id="log"></pre>
+    <div class="log-tools">
+      <label class="check" style="margin:0"><input type="checkbox" id="autoscroll" checked> 自动滚动</label>
+      <span class="spacer"></span>
+      <button class="sm ghost" id="btnClearLog">清空</button>
+      <button class="sm ghost" id="btnCopyLog">复制</button>
+    </div>
+  </section>
+
+  <main class="list" id="list"></main>
+</div>
+
+<!-- 新建工作区 -->
+<div class="modal hidden" id="dlgWs">
+  <div class="modal-mask" data-close="dlgWs"></div>
+  <div class="dialog">
+    <h3>新建工作区</h3>
+    <p class="sub">目录不存在会自动创建;已有的 AGENTS.md / CLAUDE.md 只追加说明,不覆盖。</p>
+    <div class="field">
+      <label>工作区目录</label>
+      <div class="row">
+        <input type="text" id="wsDir" placeholder="D:\我的项目">
+        <button id="btnBrowse">浏览…</button>
+      </div>
+    </div>
+    <label class="check"><input type="checkbox" id="wsMakeTask"> 顺便创建第一个任务</label>
+    <div id="wsTaskBox" class="hidden">
+      <div class="field"><label>任务名(小写字母、数字、短横线)</label><input type="text" id="wsSlug" placeholder="feat-login"></div>
+      <div class="field"><label>任务标题</label><input type="text" id="wsTitle" placeholder="给登录页加验证码"></div>
+      <div class="field"><label>目标</label><input type="text" id="wsGoal" placeholder="登录页加四位数字验证码"></div>
+      <div class="field"><label>背景与约束(一行一条)</label><textarea id="wsBackground" placeholder="已有登录接口,不能改后端&#10;移动端优先"></textarea></div>
+      <div class="field"><label>交付物绝对路径(一行一条)</label><textarea id="wsDeliverables" placeholder="C:\项目\src\login.js&#10;C:\项目\tests\login.test.js"></textarea></div>
+      <div class="field"><label>验收标准(一行一条)</label><textarea id="wsCriteria" placeholder="错误时提示「验证码错误」&#10;连错三次锁定 60 秒"></textarea></div>
+      <div class="field"><label>明确不做的事(一行一条)</label><textarea id="wsOutOfScope" placeholder="不接短信验证码&#10;不改数据库结构"></textarea></div>
+      <div class="field"><label>待确认(一行一条)</label><textarea id="wsToConfirm" placeholder="验证码有效期默认多久?"></textarea></div>
+    </div>
+    <div class="foot">
+      <button class="ghost" data-close="dlgWs">取消</button>
+      <button class="primary" id="btnCreateWs">创建</button>
+    </div>
+  </div>
+</div>
+
+<!-- 追加任务 -->
+<div class="modal hidden" id="dlgTask">
+  <div class="modal-mask" data-close="dlgTask"></div>
+  <div class="dialog">
+    <h3>追加任务</h3>
+    <p class="sub">任务挂在已有工作区下面,产物写进那个目录。</p>
+    <div class="field">
+      <label>工作区</label>
+      <select id="taskProj"></select>
+      <input type="text" id="taskProjOther" class="hidden" style="margin-top:8px" placeholder="或手填目录路径">
+    </div>
+    <div class="field"><label>任务名(小写字母、数字、短横线)</label><input type="text" id="taskSlug" placeholder="feat-y"></div>
+    <div class="field"><label>任务标题</label><input type="text" id="taskTitle" placeholder="给列表加分页"></div>
+    <div class="field"><label>目标</label><input type="text" id="taskGoal" placeholder="超过 20 条时分页"></div>
+    <div class="field"><label>背景与约束(一行一条)</label><textarea id="taskBackground" placeholder="列表数据来自现成接口&#10;不能改后端分页协议"></textarea></div>
+    <div class="field"><label>交付物绝对路径(一行一条)</label><textarea id="taskDeliverables" placeholder="C:\项目\src\list.js&#10;C:\项目\tests\list.test.js"></textarea></div>
+    <div class="field"><label>验收标准(一行一条)</label><textarea id="taskCriteria" placeholder="超过 20 条显示分页&#10;翻页后数据正确"></textarea></div>
+    <div class="field"><label>明确不做的事(一行一条)</label><textarea id="taskOutOfScope" placeholder="不做无限滚动&#10;不改接口返回结构"></textarea></div>
+    <div class="field"><label>待确认(一行一条)</label><textarea id="taskToConfirm" placeholder="每页默认 20 条可以吗?"></textarea></div>
+    <div class="foot">
+      <button class="ghost" data-close="dlgTask">取消</button>
+      <button class="primary" id="btnCreateTask">创建任务</button>
+    </div>
+  </div>
+</div>
+
+<!-- 裁决:人工填写理由 -->
+<div class="modal hidden" id="dlgDecide">
+  <div class="modal-mask" data-close="dlgDecide"></div>
+  <div class="dialog">
+    <h3>裁决</h3>
+    <p class="sub" id="decideSub">由你决定接受还是退回,理由会写进 90-decision.md。</p>
+    <div class="verdict unknown" id="decideVerdict">—</div>
+    <div class="field">
+      <label>谁来裁决</label>
+      <select id="decideBy">
+        <option value="human">我自己裁决</option>
+        <option value="claude">交给 Claude 自动裁决</option>
+      </select>
+      <div class="hint" id="decideByHint"></div>
+    </div>
+    <div class="field" id="decideReasonField">
+      <label id="decideReasonLabel">裁决理由</label>
+      <textarea id="decideReason" placeholder="写清楚为什么这么判,方便以后回看"></textarea>
+      <div class="hint" id="decideHint"></div>
+    </div>
+    <div class="foot">
+      <button class="ghost" data-close="dlgDecide">取消</button>
+      <button id="btnDecideRevise">退回重修</button>
+      <button class="primary" id="btnDecideAccept">接受</button>
+    </div>
+  </div>
+</div>
+
+<!-- 通用确认(不用浏览器原生 confirm,避免被拦) -->
+<div class="modal hidden" id="dlgConfirm">
+  <div class="modal-mask" data-close="dlgConfirm"></div>
+  <div class="dialog" style="max-width:420px">
+    <h3 id="confirmTitle">确认</h3>
+    <p class="sub" id="confirmText"></p>
+    <div class="foot">
+      <button class="ghost" data-close="dlgConfirm">取消</button>
+      <button class="primary" id="btnConfirmOk">确定</button>
+    </div>
+  </div>
+</div>
+
+<!-- 详情 -->
+<div class="drawer hidden" id="drawer">
+  <div class="drawer-mask" id="drawerMask"></div>
+  <aside class="drawer-panel">
+    <div class="drawer-head">
+      <h3 id="drawerTitle">任务详情</h3>
+      <button class="ghost sm" id="btnDrawerClose">关闭</button>
+    </div>
+    <div class="tabs" id="drawerTabs"></div>
+    <pre id="drawerBody"></pre>
+    <div class="drawer-foot">
+      <button class="sm ghost" id="btnCopyDoc">复制</button>
+    </div>
+  </aside>
+</div>
+
+<div class="toasts" id="toasts"></div>
+
+<script>
+const T = new URLSearchParams(location.search).get('t') || '';
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+const LABEL = { draft: '草稿', ready: '待实现', impl: '已交付', review: '审查中', reviewed: '待裁决', revise: '待重修', accepted: '已接受', rejected: '已放弃' };
+const ACTIVE = ['draft', 'ready', 'impl', 'review', 'revise'];
+
+let jobs = [];
+let filter = 'all';
+let busy = false;
+let decideTarget = null;
+let decideVerdict = 'UNKNOWN';
+
+/* ---------- 工具 ---------- */
+async function api(pathname, body) {
+  const url = pathname + (pathname.includes('?') ? '&' : '?') + 't=' + encodeURIComponent(T);
+  const r = await fetch(url, {
+    method: body === undefined ? 'GET' : 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  return r.json();
+}
+function toast(message, kind) {
+  const el = document.createElement('div');
+  el.className = 'toast ' + (kind || '');
+  el.textContent = message;
+  $('toasts').appendChild(el);
+  setTimeout(() => el.remove(), 4000);
+}
+function fmtTime(v) {
+  if (!v) return '';
+  const d = new Date(v);
+  if (Number.isNaN(d.getTime())) return String(v).slice(0, 16).replace('T', ' ');
+  const p = (n) => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+}
+function open(id) { $(id).classList.remove('hidden'); }
+function close(id) { $(id).classList.add('hidden'); }
+
+/* ---------- 任务列表 ---------- */
+function actionBtns(j) {
+  const id = esc(j.id);
+  const b = (act, text, cls) => '<button class="sm ' + (cls || '') + '" data-act="' + act + '" data-id="' + id + '">' + text + '</button>';
+  if (j.state === 'reviewed') return b('decide', '裁决', 'primary');
+  if (j.state === 'impl') return b('review', '审查', 'primary');
+  if (j.state === 'draft' || j.state === 'ready' || j.state === 'revise') return b('run', '执行', 'primary');
+  return b('archive', '归档');
+}
+function visible(j) {
+  if (filter === 'all') return true;
+  if (filter === 'active') return ACTIVE.includes(j.state);
+  if (filter === 'reviewed') return j.state === 'reviewed';
+  return j.state === 'accepted' || j.state === 'rejected';
+}
+function renderJobs() {
+  const rows = jobs.filter(visible);
+  $('list').innerHTML = rows.length ? rows.map((j) =>
+    '<article class="task" data-id="' + esc(j.id) + '" data-s="' + esc(j.state) + '">' +
+      '<div class="task-body">' +
+        '<div class="task-title">' + esc(j.title) +
+          '<span class="tag ' + esc(j.state) + '">' + esc(LABEL[j.state] || j.state) + '</span>' +
+          (j.state === 'reviewed' && j.verdict ? '<span class="tag verdict-' + (j.verdict === 'PASS' ? 'pass' : 'fail') + '">审查 ' + esc(j.verdict) + '</span>' : '') +
+          (j.state === 'reviewed' && j.decideBy === 'claude' ? '<span class="tag claude">待 Claude 裁决</span>' : '') +
+        '</div>' +
+        '<div class="task-meta"><span>' + esc(j.owner) + '</span><span>' + esc(fmtTime(j.updated)) + '</span><span class="jid">' + esc(j.id) + '</span></div>' +
+      '</div>' +
+      '<div class="task-actions">' + actionBtns(j) + '</div>' +
+    '</article>').join('')
+    : '<div class="empty"><b>还没有任务</b>点上面的「新建工作区」开始</div>';
+}
+
+async function loadJobs() {
+  try {
+    const r = await api('/api/jobs');
+    if (!r.ok) return;
+    $('rootpath').textContent = r.root;
+    jobs = r.jobs || [];
+    renderJobs();
+  } catch { /* 离线忽略 */ }
+}
+
+async function loadProjects() {
+  try {
+    const r = await api('/api/projects');
+    if (!r.ok) return;
+    const sel = $('taskProj');
+    const cur = sel.value;
+    sel.innerHTML = r.projects.length
+      ? r.projects.map((p) => '<option value="' + esc(p.path) + '">' + esc(p.path) + ' · ' + p.count + ' 个任务</option>').join('')
+        + '<option value="__other">其他目录…</option>'
+      : '<option value="__other">还没有工作区,请手填目录</option>';
+    if (cur && [...sel.options].some((o) => o.value === cur)) sel.value = cur;
+    else if (!r.projects.length) sel.value = '__other';
+    $('taskProjOther').classList.toggle('hidden', sel.value !== '__other');
+  } catch { /* 忽略 */ }
+}
+
+/* ---------- 执行 ---------- */
+function step(text, cls) {
+  const el = document.createElement('div');
+  el.className = cls || '';
+  el.textContent = text;
+  $('steps').appendChild(el);
+}
+function appendLog(tag, line) {
+  const s = document.createElement('span');
+  s.className = tag === 'dsh' ? 'dsh' : tag === 'claude' ? 'claude' : 'review';
+  const prefix = tag === 'dsh' ? '[DSH] ' : tag === 'claude' ? '[Claude] ' : '[Codex] ';
+  s.textContent = prefix + line + '\n';
+  $('log').appendChild(s);
+  if ($('log').childNodes.length > 800) $('log').removeChild($('log').firstChild);
+  if ($('autoscroll').checked) $('log').scrollTop = $('log').scrollHeight;
+}
+function onEvent(ev) {
+  if (ev.phase === 'log') appendLog(ev.step, ev.line);
+  else if (ev.phase === 'step') step('▸ ' + ev.message);
+  else if (ev.phase === 'done') {
+    if (ev.decision) {
+      const label = { accepted: '接受', revise: '打回重修', rejected: '放弃' }[ev.decision] || ev.decision;
+      step('✓ Claude 裁决:' + label, ev.decision === 'accepted' ? 'ok' : 'err');
+      $('runActions').innerHTML = '<button class="primary sm" data-act="view" data-id="' + esc(ev.jobId) + '">查看裁决</button>';
+    } else {
+      const pass = ev.verdict === 'PASS';
+      const fail = ev.verdict === 'FAIL';
+      if (pass || fail) {
+        step((pass ? '✓ 审查通过 PASS' : '✕ 审查不通过 FAIL'), pass ? 'ok' : 'err');
+        $('runActions').innerHTML = '<button class="primary sm" data-act="decide" data-id="' + esc(ev.jobId) + '">去裁决</button>';
+      } else {
+        step('✓ ' + (ev.note || '完成'), 'ok');
+        $('runActions').innerHTML = '<button class="primary sm" data-act="review" data-id="' + esc(ev.jobId) + '">继续审查</button>';
+      }
+    }
+  } else if (ev.phase === 'error') step('✕ ' + ev.message, 'err');
+}
+async function runJob(id, mode) {
+  if (busy) return;
+  busy = true;
+  open('runpanel');
+  $('runJob').textContent = id;
+  $('steps').innerHTML = '';
+  $('runActions').innerHTML = '';
+  $('log').textContent = '';
+  $('runpanel').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  try {
+    const resp = await fetch('/api/run?t=' + encodeURIComponent(T), {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ jobId: id, mode: mode || 'auto' }),
+    });
+    if (!resp.ok || !resp.body) throw new Error('服务没有响应');
+    const reader = resp.body.getReader();
+    const dec = new TextDecoder();
+    let buf = '';
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf('\n\n')) >= 0) {
+        const chunk = buf.slice(0, i);
+        buf = buf.slice(i + 2);
+        for (const line of chunk.split('\n')) {
+          if (line.startsWith('data: ')) { try { onEvent(JSON.parse(line.slice(6))); } catch { /* 忽略 */ } }
+        }
+      }
+    }
+  } catch (e) {
+    step('✕ ' + e.message, 'err');
+  } finally {
+    busy = false;
+    loadJobs();
+  }
+}
+
+/* ---------- 裁决弹窗 ---------- */
+async function openDecide(id) {
+  try {
+    const r = await api('/api/job?id=' + encodeURIComponent(id));
+    if (!r.ok) throw new Error(r.error || '读取失败');
+    decideTarget = id;
+    const review = r.files.review || '';
+    decideVerdict = /判定[:：]\s*PASS/.test(review) ? 'PASS' : (/判定[:：]\s*FAIL/.test(review) ? 'FAIL' : 'UNKNOWN');
+    const v = $('decideVerdict');
+    v.className = 'verdict ' + (decideVerdict === 'PASS' ? 'pass' : decideVerdict === 'FAIL' ? 'fail' : 'unknown');
+    v.innerHTML = decideVerdict === 'UNKNOWN'
+      ? '尚未审查,或审查报告为空'
+      : 'Codex 判定:' + decideVerdict + ' <small>' + (r.status ? esc(r.status.title) : '') + '</small>';
+    $('decideSub').textContent = (r.status ? r.status.title : id) + ' · 理由会写进 90-decision.md';
+    $('decideReason').value = '';
+    $('decideReasonLabel').textContent = decideVerdict === 'FAIL' ? '裁决理由(接受时必填)' : '裁决理由(建议填写)';
+    $('decideHint').textContent = decideVerdict === 'FAIL'
+      ? '接受等于覆盖审查结论,必须说明理由。'
+      : (decideVerdict === 'UNKNOWN' ? '没有找到审查报告,接受会记为「无审查依据」。' : '');
+    $('decideBy').value = (r.status && r.status.decideBy === 'claude') ? 'claude' : 'human';
+    syncDecideUI();
+    open('dlgDecide');
+    setTimeout(() => ($('decideBy').value === 'claude' ? null : $('decideReason').focus()), 50);
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+/** 根据「谁来裁决」切换表单 */
+function syncDecideUI() {
+  const byClaude = $('decideBy').value === 'claude';
+  $('decideReasonField').classList.toggle('hidden', byClaude);
+  $('btnDecideRevise').classList.toggle('hidden', byClaude);
+  $('btnDecideAccept').textContent = byClaude ? '让 Claude 裁决' : '接受';
+  $('decideByHint').textContent = byClaude
+    ? '工作台会调起 Claude 自动裁决(通常 30~90 秒),结论直接写进 90-decision.md。'
+    : '';
+  if (byClaude) {
+    $('btnDecideAccept').disabled = false;
+    $('btnDecideAccept').title = '';
+  } else {
+    syncDecideButtons();
+  }
+}
+function syncDecideButtons() {
+  if ($('decideBy').value === 'claude') return;
+  const need = decideVerdict === 'FAIL' && !$('decideReason').value.trim();
+  $('btnDecideAccept').disabled = need;
+  $('btnDecideAccept').title = need ? '接受 FAIL 需要先写理由' : '';
+}
+
+/** 交给 Claude 裁决:工作台直接调起 headless Claude,执行过程和结论实时显示在面板里 */
+async function judgeJob(id) {
+  if (busy) return;
+  busy = true;
+  open('runpanel');
+  $('runJob').textContent = id;
+  $('steps').innerHTML = '';
+  $('runActions').innerHTML = '';
+  $('log').textContent = '';
+  $('runpanel').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  try {
+    const resp = await fetch('/api/judge?t=' + encodeURIComponent(T), {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ jobId: id }),
+    });
+    if (!resp.ok || !resp.body) throw new Error('服务没有响应');
+    const reader = resp.body.getReader();
+    const dec = new TextDecoder();
+    let buf = '';
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf('\n\n')) >= 0) {
+        const chunk = buf.slice(0, i);
+        buf = buf.slice(i + 2);
+        for (const line of chunk.split('\n')) {
+          if (line.startsWith('data: ')) { try { onEvent(JSON.parse(line.slice(6))); } catch { /* 忽略 */ } }
+        }
+      }
+    }
+  } catch (e) {
+    step('✕ ' + e.message, 'err');
+  } finally {
+    busy = false;
+    loadJobs();
+    if (drawerJob === id) await openJob(id);
+  }
+}
+
+async function submitDelegate() {
+  if (!decideTarget) return;
+  const id = decideTarget;
+  close('dlgDecide');
+  await judgeJob(id);
+}
+async function submitDecide(action) {
+  if (!decideTarget) return;
+  const reason = $('decideReason').value.trim();
+  if (action === 'accept' && decideVerdict === 'FAIL' && !reason) {
+    toast('接受 FAIL 必须写理由', 'err');
+    return;
+  }
+  try {
+    const r = await api('/api/decide', { jobId: decideTarget, action: action, reason: reason });
+    if (!r.ok) throw new Error(r.error || '裁决失败');
+    close('dlgDecide');
+    $('runActions').innerHTML = '';
+    toast(action === 'accept' ? '已接受,裁决已记录' : '已退回重修', 'ok');
+    await loadJobs();
+    if (drawerJob === decideTarget) await openJob(decideTarget);
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+/* ---------- 详情抽屉 ---------- */
+const TABS = [['spec', '规格'], ['impl', '交付'], ['review', '审查'], ['decision', '裁决']];
+let drawerJob = null;
+let drawerFiles = {};
+let drawerTab = 'spec';
+function renderDrawer() {
+  if (!drawerJob) return;
+  $('drawerTitle').textContent = (drawerFiles.title || '') + '  ·  ' + (LABEL[drawerFiles.state] || '');
+  $('drawerTabs').innerHTML = TABS.map(([k, label]) =>
+    '<button class="tab ' + (drawerTab === k ? 'on' : '') + '" data-tab="' + k + '">' + label + '</button>').join('');
+  $('drawerBody').textContent = drawerFiles[drawerTab] || '(还没有这份文件)';
+  $('drawerBody').scrollTop = 0;
+}
+async function openJob(id) {
+  try {
+    const r = await api('/api/job?id=' + encodeURIComponent(id));
+    if (!r.ok) throw new Error(r.error || '读取失败');
+    drawerJob = id;
+    drawerFiles = { ...(r.files || {}), title: r.status ? r.status.title : '', state: r.status ? r.status.state : '' };
+    drawerTab = drawerFiles.spec ? 'spec' : (drawerFiles.review ? 'review' : 'impl');
+    renderDrawer();
+    open('drawer');
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+/* ---------- 创建 ---------- */
+async function browseDir() {
+  const r = await api('/api/pick', {});
+  if (r.ok && r.dir) $('wsDir').value = r.dir;
+}
+async function createWs() {
+  const body = { dir: $('wsDir').value.trim() };
+  if (!body.dir) throw new Error('先选一个目录');
+  if ($('wsMakeTask').checked) {
+    body.slug = $('wsSlug').value.trim();
+    body.title = $('wsTitle').value.trim();
+    body.goal = $('wsGoal').value.trim();
+    body.background = $('wsBackground').value;
+    body.deliverables = $('wsDeliverables').value;
+    body.criteria = $('wsCriteria').value;
+    body.outOfScope = $('wsOutOfScope').value;
+    body.toConfirm = $('wsToConfirm').value;
+  }
+  const r = await api('/api/create', body);
+  if (!r.ok) throw new Error(r.error || '创建失败');
+  close('dlgWs');
+  const jobId = r.jobId;
+  toast(jobId ? '工作区已创建,任务:' + jobId : '工作区已创建', 'ok');
+  $('wsDir').value = ''; $('wsSlug').value = ''; $('wsTitle').value = ''; $('wsGoal').value = '';
+  $('wsBackground').value = ''; $('wsDeliverables').value = ''; $('wsCriteria').value = '';
+  $('wsOutOfScope').value = ''; $('wsToConfirm').value = '';
+  await loadJobs(); await loadProjects();
+  if (jobId) {
+    const j = jobs.find((x) => x.id === jobId);
+    if (j) openDecideOrRun(jobId);
+  }
+}
+function openDecideOrRun(id) {
+  // 新建完直接问要不要跑
+  $('runActions').innerHTML = '';
+  open('runpanel');
+  $('runJob').textContent = id;
+  $('steps').innerHTML = '';
+  $('log').textContent = '';
+  step('▸ 任务已建好,点「开始执行」跑 DSH 实现 + Codex 审查');
+  $('runActions').innerHTML = '<button class="primary sm" data-act="run" data-id="' + esc(id) + '">开始执行</button>';
+}
+async function createTask() {
+  const sel = $('taskProj').value;
+  const dir = sel === '__other' ? $('taskProjOther').value.trim() : sel;
+  const slug = $('taskSlug').value.trim();
+  if (!dir) throw new Error('先选工作区,或手填目录');
+  if (!slug) throw new Error('任务名必填');
+  const r = await api('/api/create', {
+    dir, slug,
+    title: $('taskTitle').value.trim(),
+    goal: $('taskGoal').value.trim(),
+    background: $('taskBackground').value,
+    deliverables: $('taskDeliverables').value,
+    criteria: $('taskCriteria').value,
+    outOfScope: $('taskOutOfScope').value,
+    toConfirm: $('taskToConfirm').value,
+  });
+  if (!r.ok) throw new Error(r.error || '创建失败');
+  close('dlgTask');
+  toast('任务已创建', 'ok');
+  $('taskSlug').value = ''; $('taskTitle').value = ''; $('taskGoal').value = '';
+  $('taskBackground').value = ''; $('taskDeliverables').value = ''; $('taskCriteria').value = '';
+  $('taskOutOfScope').value = ''; $('taskToConfirm').value = '';
+  await loadJobs(); await loadProjects();
+  if (r.jobId) openDecideOrRun(r.jobId);
+}
+let confirmResolve = null;
+function askConfirm(text, okText) {
+  $('confirmText').textContent = text;
+  $('confirmTitle').textContent = '确认';
+  $('btnConfirmOk').textContent = okText || '确定';
+  open('dlgConfirm');
+  return new Promise((res) => { confirmResolve = res; });
+}
+function settleConfirm(value) {
+  close('dlgConfirm');
+  if (confirmResolve) { confirmResolve(value); confirmResolve = null; }
+}
+
+async function archive(id) {
+  const ok = await askConfirm('归档后任务会移到 jobs\\_archive 备份,不会删除。', '归档');
+  if (!ok) return;
+  const r = await api('/api/archive', { jobId: id });
+  if (!r.ok) throw new Error(r.error || '归档失败');
+  toast('已归档', 'ok');
+  loadJobs();
+}
+
+/* ---------- 事件 ---------- */
+$('btnNewWs').onclick = () => open('dlgWs');
+$('btnNewTask').onclick = async () => { await loadProjects(); open('dlgTask'); };
+$('btnBrowse').onclick = async () => { try { await browseDir(); } catch (e) { toast(e.message, 'err'); } };
+$('wsMakeTask').onchange = () => $('wsTaskBox').classList.toggle('hidden', !$('wsMakeTask').checked);
+$('taskProj').onchange = () => $('taskProjOther').classList.toggle('hidden', $('taskProj').value !== '__other');
+$('btnCreateWs').onclick = async () => { $('btnCreateWs').disabled = true; try { await createWs(); } catch (e) { toast(e.message, 'err'); } finally { $('btnCreateWs').disabled = false; } };
+$('btnCreateTask').onclick = async () => { $('btnCreateTask').disabled = true; try { await createTask(); } catch (e) { toast(e.message, 'err'); } finally { $('btnCreateTask').disabled = false; } };
+$('decideReason').addEventListener('input', syncDecideButtons);
+$('decideBy').addEventListener('change', syncDecideUI);
+$('btnDecideAccept').onclick = () => ($('decideBy').value === 'claude' ? submitDelegate() : submitDecide('accept'));
+$('btnDecideRevise').onclick = () => submitDecide('revise');
+$('btnConfirmOk').onclick = () => settleConfirm(true);
+$('btnRunClose').onclick = () => close('runpanel');
+$('btnDrawerClose').onclick = () => { close('drawer'); drawerJob = null; };
+$('drawerMask').onclick = () => { close('drawer'); drawerJob = null; };
+$('btnCopyLog').onclick = async () => { try { await navigator.clipboard.writeText($('log').textContent); toast('日志已复制', 'ok'); } catch { toast('复制失败', 'err'); } };
+$('btnClearLog').onclick = () => { $('log').textContent = ''; };
+$('btnCopyDoc').onclick = async () => { try { await navigator.clipboard.writeText($('drawerBody').textContent); toast('已复制', 'ok'); } catch { toast('复制失败', 'err'); } };
+
+document.addEventListener('click', async (e) => {
+  const closer = e.target.closest('[data-close]');
+  if (closer) {
+    if (closer.dataset.close === 'dlgConfirm') settleConfirm(false);
+    else close(closer.dataset.close);
+    return;
+  }
+
+  const btn = e.target.closest('button[data-act]');
+  if (btn) {
+    if (busy) { toast('正在执行,先等它跑完'); return; }
+    const id = btn.dataset.id;
+    try {
+      switch (btn.dataset.act) {
+        case 'run': runJob(id, 'auto'); break;
+        case 'review': runJob(id, 'review'); break;
+        case 'decide': openDecide(id); break;
+        case 'view': await openJob(id); drawerTab = 'decision'; renderDrawer(); break;
+        case 'archive': await archive(id); break;
+      }
+    } catch (err) { toast(err.message, 'err'); }
+    return;
+  }
+
+  const tab = e.target.closest('button[data-tab]');
+  if (tab) { drawerTab = tab.dataset.tab; renderDrawer(); return; }
+
+  const chip = e.target.closest('.chip');
+  if (chip) {
+    filter = chip.dataset.filter;
+    document.querySelectorAll('.chip').forEach((c) => c.classList.toggle('on', c === chip));
+    renderJobs();
+    return;
+  }
+
+  const card = e.target.closest('.task');
+  if (card) openJob(card.dataset.id);
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  if (!$('dlgConfirm').classList.contains('hidden')) { settleConfirm(false); return; }
+  ['dlgWs', 'dlgTask', 'dlgDecide'].forEach((id) => { if (!$(id).classList.contains('hidden')) close(id); });
+  if (!$('drawer').classList.contains('hidden')) { close('drawer'); drawerJob = null; }
+});
+
+setInterval(() => { if (!busy) loadJobs(); }, 10000);
+
+loadJobs();
+loadProjects();
+if (location.hash.startsWith('#job=')) openJob(decodeURIComponent(location.hash.slice(5)));
+</script>
+</body>
+</html>
