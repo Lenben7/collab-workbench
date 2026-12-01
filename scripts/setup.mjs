@@ -239,10 +239,10 @@ function cmdExport(o) {
   try {
     fs.mkdirSync(pack, { recursive: true });
     fs.copyFileSync(path.join(SKILL_DIR, 'SKILL.md'), path.join(pack, 'SKILL.md'));
-    const readme = path.join(SKILL_DIR, 'README.md');
-    if (fs.existsSync(readme)) fs.copyFileSync(readme, path.join(pack, 'README.md'));
-    const example = path.join(SKILL_DIR, 'config.example.json');
-    if (fs.existsSync(example)) fs.copyFileSync(example, path.join(pack, 'config.example.json'));
+    for (const f of ['README.md', 'README.en.md', 'LICENSE', 'config.example.json']) {
+      const p = path.join(SKILL_DIR, f);
+      if (fs.existsSync(p)) fs.copyFileSync(p, path.join(pack, f));
+    }
     fs.cpSync(path.join(SKILL_DIR, 'scripts'), path.join(pack, 'scripts'), { recursive: true });
     fs.cpSync(ASSETS, path.join(pack, 'assets', 'workbench'), { recursive: true });
     if (fs.existsSync(ASSET_EXAMPLE)) {
