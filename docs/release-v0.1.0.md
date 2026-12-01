@@ -8,7 +8,7 @@
 Claude 编排与裁决、DSH 实现、Codex 审查，全部通过 `jobs/<id>/` 下的文件交接，
 附带一个只监听本机的可视化工作台。设计 → 实现 → 审查 → 裁决，全程留痕。
 
-![工作台](screenshot-board.png)
+![工作台](https://raw.githubusercontent.com/Lenben7/collab-workbench/main/docs/screenshot-board.png)
 
 ### 包含
 
@@ -20,7 +20,7 @@ Claude 编排与裁决、DSH 实现、Codex 审查，全部通过 `jobs/<id>/` �
 - 11 个 `hub.mjs` 黑盒测试 + Linux/Windows × Node 18/20/22 CI
 - README 中英双语 + 界面截图
 
-![任务抽屉](screenshot-drawer.png)
+![任务抽屉](https://raw.githubusercontent.com/Lenben7/collab-workbench/main/docs/screenshot-drawer.png)
 
 ### 安全
 
