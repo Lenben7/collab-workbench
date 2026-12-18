@@ -14,7 +14,7 @@
 - **流程可配**：新增 `hub run <id> --flow <名称>`；内置 `auto`(implement→review)、
   `full`(implement→review→judge)、`implement`、`review`、`judge`，也可以在
   `workbench.config.json` 的 `workflows` 里自定义，或 `--flow implement,review` 临时指定。
-  新增 `design` 阶段（planner 补全 `00-spec.md`）。
+  另新增 `design` 阶段（planner 补全 `00-spec.md`）及内置流程 `design`。
 - **历史快照**：每个阶段成功结束把当时的文档 + `status.json` 存到
   `jobs/<id>/history/<时间>-<阶段>/`，`hub history <id>` 查看。
 - **并发**：同一任务用 `.lock` 文件锁，不同任务可以在 studio 里同时执行；

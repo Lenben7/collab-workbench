@@ -131,8 +131,10 @@ Node 18+ 自带测试运行器,不需要 npm install:
 node --test tests/hub.test.mjs
 ```
 
-覆盖 `hub.mjs` 的文件交接协议:建任务与 id 规则、状态流转、id 模糊匹配、裁决规则
-(审查 FAIL 时接受必须写理由)、`list` / `show` 输出。CI 在 Linux 和 Windows × Node 18/20/22
+覆盖 `hub.mjs` 的文件交接协议与调度逻辑:建任务与 id 规则、状态流转、id 模糊匹配、裁决规则
+(审查 FAIL 时接受必须写理由)、`list` / `show` 输出,以及 v0.2 的 `roles` / `workflows` 配置校验、
+`hub run` 流程执行(mock 执行器)、`hub set` 流转校验与 `--force`、文件锁、判定行首解析。
+CI 在 Linux 和 Windows × Node 18/20/22
 六个组合上跑同一套用例。
 
 ---
@@ -141,16 +143,16 @@ node --test tests/hub.test.mjs
 
 ### 图形界面
 
-![任务抽屉:规格 / 交付 / 审查 / 裁决](docs/screenshot-drawer.png)
+![任务抽屉:规格 / 交付 / 审查 / 裁决 / 历史](docs/screenshot-drawer.png)
 
 `bin\studio.cmd` 会在本机随机端口启动服务并打开浏览器(带一次性访问令牌):
 
 - **新建工作区**:选目录 → 登记协作说明 → 可选创建第一个任务
 - **追加任务**:挂到已有工作区下,填完整规格(背景、交付物、验收标准、不做的事、待确认)
-- **一键执行**:DSH 实现 → Codex 审查,日志实时滚动,最后显示 PASS / FAIL
+- **一键执行**:按默认角色(DSH 实现 → Codex 审查)跑,日志实时滚动,最后显示 PASS / FAIL;用 `roles` 换过执行器就跟着变
 - **按流程跑…**:弹窗里选一个流程(内置 `auto` / `full` / `implement` / `review` / `judge`,或配置里自定义的任意阶段组合),或临时填阶段组合
 - **角色与流程**:工具栏按钮打开设置弹窗——改 4 个角色分别交给谁、编辑具名流程，保存写回 `workbench.config.json`，下一次执行立即生效
-- **裁决**:人工裁决或交给 headless Claude;理由写进 `90-decision.md`
+- **裁决**:人工裁决或交给配置的裁决方(默认 headless Claude);理由写进 `90-decision.md`
 - **任务抽屉**:按「规格 / 交付 / 审查 / 裁决 / 历史」翻看全部文件；「历史」可按阶段回看每次快照并复制
 - **归档**:移到 `jobs/_archive`,不会删除
 
@@ -163,7 +165,7 @@ node --test tests/hub.test.mjs
 node bin/hub.mjs check                 # 环境自检
 node bin/hub.mjs list                  # 所有任务和状态
 node bin/hub.mjs show <id>             # 看任务的全部文件
-node bin/hub.mjs new <slug> "标题" --project "D:\项目"
+node bin/hub.mjs new <slug> "标题" --project "D:\项目" [--add-dir "D:\另一个目录"]
 node bin/hub.mjs prompt <id> implementer  # 生成给实现方的提示词(也认 dsh / codex / claude)
 node bin/hub.mjs run <id> --flow auto   # 按流程跑(auto=implement→review,full=再跟 judge)
 node bin/hub.mjs run <id> --flow implement,review  # 也可以逗号临时指定阶段
@@ -222,6 +224,9 @@ node bin/hub.mjs set <id> <state> --owner dsh [--force]
 **v0.2 起的流程能力**:每个阶段成功结束会把当时的全部文档 + `status.json` 快照到
 `jobs/<id>/history/<时间>-<阶段>/`;同一个任务有 `.lock` 文件锁不能并发跑,不同任务可以同时跑;
 手动 `hub set` 默认校验状态流转,确实要跳步加 `--force`。
+
+**多目录任务**:`hub new` 可以重复带 `--add-dir <目录>`,这些额外目录会记进 `status.json` 的
+`addDirs`,后续 `design / implement / review / judge` 阶段都会看到。
 
 > **密钥只放环境变量。** `workbench.config.json` 和本仓库都不存密钥。
 

@@ -101,7 +101,7 @@ node bin/hub.mjs list             # 看到「待 XX 裁决」标记后接手,用
 阶段固定四个: `design`(写/补全 `00-spec.md`) → `implement`(写 `10-impl.md`) →
 `review`(写 `20-review.md`) → `judge`(写 `90-decision.md`)。流程是这些阶段的任意组合:
 
-- 内置: `auto` = implement→review,`full` = implement→review→judge,`implement`,`review`,`judge`
+- 内置: `design`(design)、`auto` = implement→review,`full` = implement→review→judge,`implement`,`review`,`judge`
 - 可在 `workbench.config.json` 的 `workflows` 里自定义,如 `"quick": ["implement"]`
 - 命令行: `node bin/hub.mjs run <id> --flow <名字>`;也可以 `--flow implement,review` 临时指定
 - 每个阶段会校验前置状态和产物;跑完会把当时的全部文档 + status 快照到

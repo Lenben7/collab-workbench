@@ -78,6 +78,7 @@ const API_KEY = process.env[KEY_ENV] || userEnv(KEY_ENV);
 const PLACEHOLDER = '(一句话:做完之后,什么会变好)';
 const ROLE_DEFAULTS = { planner: 'claude', implementer: 'dsh', reviewer: 'codex', judge: 'claude' };
 const FLOW_DEFAULTS = {
+  design: ['design'],
   auto: ['implement', 'review'],
   full: ['implement', 'review', 'judge'],
   implement: ['implement'],

@@ -29,6 +29,7 @@ const ROLE_ALIAS = {
 };
 const DEFAULT_ROLES = { planner: 'claude', implementer: 'dsh', reviewer: 'codex', judge: 'claude' };
 const DEFAULT_WORKFLOWS = {
+  design: ['design'],
   auto: ['implement', 'review'],
   full: ['implement', 'review', 'judge'],
   implement: ['implement'],

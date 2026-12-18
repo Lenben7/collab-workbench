@@ -216,7 +216,7 @@ draft → ready → impl → review → reviewed → accepted
 流程(`run`)、文件锁与历史快照(v0.2):
 
 - 阶段固定四个:`design`(写/补全 `00-spec.md`)、`implement`、`review`、`judge`;流程是它们的任意组合
-- 内置流程 `auto = implement→review`,`full = implement→review→judge`;可在 `workflows` 里自定义
+- 内置流程 `design = design`、`auto = implement→review`、`full = implement→review→judge`;可在 `workflows` 里自定义
 - 每次成功阶段结束,当时的全部文档 + `status.json` 会快照到 `jobs/<id>/history/<时间>-<阶段>/`
 - 同一个任务有 `.lock` 文件锁,不能并发跑;不同任务可以同时跑
 - 手动 `hub set` 默认校验状态流转,确实要跳步加 `--force`

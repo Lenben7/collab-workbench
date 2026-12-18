@@ -139,9 +139,11 @@ Node 18+ ships a test runner; no npm install needed:
 node --test tests/hub.test.mjs
 ```
 
-It covers the handoff protocol in `hub.mjs`: job creation and id rules, state transitions,
+It covers the handoff protocol and scheduling in `hub.mjs`: job creation and id rules, state transitions,
 fuzzy id matching, the decision rule (accepting a FAIL review requires a reason), and
-`list` / `show` output. CI runs the same suite on Linux and Windows × Node 18/20/22.
+`list` / `show` output, plus v0.2 config validation (`roles` / `workflows`), `hub run` flow execution
+with a mock executor, `hub set` transition checks and `--force`, per-job file locks, and
+line-anchored verdict parsing. CI runs the same suite on Linux and Windows × Node 18/20/22.
 
 ---
 
@@ -152,13 +154,13 @@ fuzzy id matching, the decision rule (accepting a FAIL review requires a reason)
 `bin\studio.cmd` starts a server on a random local port and opens a browser with a one-time
 access token:
 
-![Job drawer: spec / impl / review / decision](docs/screenshot-drawer.png)
+![Job drawer: spec / impl / review / decision / history](docs/screenshot-drawer.png)
 
 - **New workspace**: pick a directory → register collaboration docs → optionally create the first job
 - **Add job**: attach a job to an existing workspace with a complete spec (background,
   deliverables, acceptance criteria, out of scope, open questions)
 - **One-click run**: DSH implements → Codex reviews; logs stream live and the result shows PASS / FAIL
-- **Run a flow**: pick a named flow (built-in `auto` / `full` / `implement` / `review` / `judge`, or
+- **Run a flow**: pick a named flow (built-in `design` / `auto` / `full` / `implement` / `review` / `judge`, or
   any custom flow in the config), or type a comma-separated stage list
 - **Roles & flows**: the toolbar **角色与流程** dialog edits which agent (claude / dsh / codex) fills each
   role and the named workflows; saving writes `workbench.config.json` and takes effect on the next run
@@ -177,9 +179,9 @@ black console window.
 node bin/hub.mjs check                 # environment self-check
 node bin/hub.mjs list                  # all jobs and their states
 node bin/hub.mjs show <id>             # show every file of a job
-node bin/hub.mjs new <slug> "title" --project "D:\project"
+node bin/hub.mjs new <slug> "title" --project "D:\project" [--add-dir "D:\other-dir"]
 node bin/hub.mjs prompt <id> implementer  # generate a prompt for a role (implementer/reviewer/judge/planner)
-node bin/hub.mjs run <id> --flow auto    # implement→review (built-in flows: auto/full/implement/review/judge)
+node bin/hub.mjs run <id> --flow auto    # implement→review (built-in flows: design/auto/full/implement/review/judge)
 node bin/hub.mjs run <id> --flow implement,review  # or a temporary comma-separated stage list
 node bin/hub.mjs history <id>           # list per-stage snapshots
 node bin/hub.mjs dsh <id>               # implement stage (executor = roles.implementer, default DSH)
@@ -204,7 +206,7 @@ The workbench reads `<workbench root>/workbench.config.json` at startup:
   "codexExe": "",
   "claudeExe": "",
   "roles": { "planner": "claude", "implementer": "dsh", "reviewer": "codex", "judge": "claude" },
-  "workflows": { "auto": ["implement", "review"], "full": ["implement", "review", "judge"] }
+  "workflows": { "design": ["design"], "auto": ["implement", "review"], "full": ["implement", "review", "judge"] }
 }
 ```
 
@@ -229,6 +231,8 @@ Since v0.2 every successful stage snapshots all docs + `status.json` into
 `jobs/<id>/history/<timestamp>-<stage>/`; each job has a `.lock` file (same job cannot run twice at
 once, different jobs can run in parallel); `hub set` validates transitions unless `--force` is given.
 FAIL reports containing the literal `判定:PASS` in prose are no longer misread as PASS.
+Multiple working directories can be attached with repeated `--add-dir`; they are stored in
+`status.json` as `addDirs` and passed to every later stage.
 
 > **Secrets belong in environment variables only.** Neither `workbench.config.json` nor this
 > repository stores a key.
