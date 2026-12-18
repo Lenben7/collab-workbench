@@ -34,6 +34,13 @@ DSH 和 Codex 跑命令时,都套着一层**沙箱**(sandbox)。沙箱不是提�
 
 **关键**:`hub dsh` 只能改 `collab` 目录里的东西。它**碰不到**其他项目目录、你的桌面、其他盘。
 
+> **v0.2 起角色可以换执行器**(`roles` 配置),沙箱跟着执行器走:
+> - 审查 / 裁决阶段始终是只读或"只输出报告":DSH 用 `--permission-mode read-only`,Codex 用 `-s read-only`,
+>   Claude 只给 `Read,Grep,Glob`。
+> - `implementer` 是写阶段:DSH 用 `workspace-write`;Codex 用 `-s workspace-write` + `--add-dir`(能写工作目录和交接台);
+>   **Claude 写模式只开了 `Read,Grep,Glob,Edit,Write` 工具白名单,没有路径沙箱**,不建议当实现方。
+> - 换角色前先看这一节。
+
 想让它改正式项目,必须你显式加:
 
 ```bash
@@ -80,7 +87,7 @@ node bin/hub.mjs dsh <id> --add-dir "D:\proj\scripts"
 
 1. **它在允许范围内干蠢事** —— 比如把 `collab` 里别的任务文件删了。所以有一条规矩:只写自己那份文件。
 2. **跑起来的命令有副作用** —— 在 `workspace-write` 里它可以执行命令,比如 `git push`。要绝对安全就用 `read-only`。
-3. **两个 agent 同时写同一个 job** —— 会互相覆盖。别让桌面版 DSH 和 `hub dsh` 同时开同一个任务。
+3. **两个 agent 同时写同一个 job** —— 会互相覆盖。工作台自己的执行有 `.lock` 文件锁,但别让桌面版 DSH 和 `hub dsh` 同时开同一个任务。
 4. **钱** —— 每次调用都是一次真实 API 计费,没有免费额度兜底。
 
 ## 七、如果哪天真要放开

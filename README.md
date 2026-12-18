@@ -274,7 +274,7 @@ node scripts/setup.mjs doctor
 | `review` 找不到 codex | 安装位置不同 | 配 `codexExe` 或设 `CODEX_EXE` |
 | `dsh` 找不到 DeepSeek Harness | 安装位置不同 | 配 `dshRoot` 或设 `DSH_ROOT` |
 | `dsh` 报没有 API key | 环境变量未设置 | `setx DEEPSEEK_API_KEY "sk-..."` 后新开终端 |
-| 任务做完了但状态没更新 | 运行被中断或实现方忘了改 `status.json` | 工作台会自动补记 `impl`;也可 `hub set <id> <state>` |
+| 任务做完了但状态没更新 | 运行被中断 / 手动执行后没推进 | 工作台会自动补记 `impl`;也可 `hub set <id> <state>` |
 | 换设备后点执行报「工作目录已被删除」 | 记录里是旧机器路径 | 查看历史即可;重跑需改 `project` 或重建任务 |
 | 界面打不开 | studio 窗口被关了 | 重新双击 `bin\studio.cmd` |
 

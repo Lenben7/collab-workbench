@@ -158,8 +158,13 @@ access token:
 - **Add job**: attach a job to an existing workspace with a complete spec (background,
   deliverables, acceptance criteria, out of scope, open questions)
 - **One-click run**: DSH implements → Codex reviews; logs stream live and the result shows PASS / FAIL
-- **Decision**: decide manually or hand it to headless Claude; the rationale is written to `90-decision.md`
-- **Job drawer**: browse spec / impl / review / decision files
+- **Run a flow**: pick a named flow (built-in `auto` / `full` / `implement` / `review` / `judge`, or
+  any custom flow in the config), or type a comma-separated stage list
+- **Roles & flows**: the toolbar **角色与流程** dialog edits which agent (claude / dsh / codex) fills each
+  role and the named workflows; saving writes `workbench.config.json` and takes effect on the next run
+- **Decision**: decide manually or hand it to the configured judge (default: headless Claude); the rationale is written to `90-decision.md`
+- **Job drawer**: browse spec / impl / review / decision files, plus a **历史** tab to inspect every
+  per-stage snapshot (`jobs/<id>/history/...`) and copy it
 - **Archive**: moves the job to `jobs/_archive`; nothing is deleted
 
 Refreshing or closing the browser page **does not interrupt a running job**: the server keeps
@@ -173,12 +178,15 @@ node bin/hub.mjs check                 # environment self-check
 node bin/hub.mjs list                  # all jobs and their states
 node bin/hub.mjs show <id>             # show every file of a job
 node bin/hub.mjs new <slug> "title" --project "D:\project"
-node bin/hub.mjs prompt <id> dsh       # generate the DSH prompt (paste into the desktop app)
-node bin/hub.mjs dsh <id>              # run DSH headless
-node bin/hub.mjs review <id>           # run Codex review
-node bin/hub.mjs judge <id>            # run headless Claude decision
+node bin/hub.mjs prompt <id> implementer  # generate a prompt for a role (implementer/reviewer/judge/planner)
+node bin/hub.mjs run <id> --flow auto    # implement→review (built-in flows: auto/full/implement/review/judge)
+node bin/hub.mjs run <id> --flow implement,review  # or a temporary comma-separated stage list
+node bin/hub.mjs history <id>           # list per-stage snapshots
+node bin/hub.mjs dsh <id>               # implement stage (executor = roles.implementer, default DSH)
+node bin/hub.mjs review <id>            # review stage (executor = roles.reviewer, default Codex)
+node bin/hub.mjs judge <id>             # judge stage (executor = roles.judge, default Claude)
 node bin/hub.mjs decide <id> accept|revise|reject [--reason "..."]
-node bin/hub.mjs set <id> <state> --owner dsh
+node bin/hub.mjs set <id> <state> --owner dsh [--force]
 ```
 
 ---
@@ -193,7 +201,10 @@ The workbench reads `<workbench root>/workbench.config.json` at startup:
   "dshRoot": "D:\\Tools\\DSH",
   "dshExe": "",
   "dshCliJs": "",
-  "codexExe": ""
+  "codexExe": "",
+  "claudeExe": "",
+  "roles": { "planner": "claude", "implementer": "dsh", "reviewer": "codex", "judge": "claude" },
+  "workflows": { "auto": ["implement", "review"], "full": ["implement", "review", "judge"] }
 }
 ```
 
@@ -204,11 +215,20 @@ The workbench reads `<workbench root>/workbench.config.json` at startup:
 | `dshExe` | Path to `DeepSeek Harness.exe`; takes precedence over `dshRoot` |
 | `dshCliJs` | DSH `cli.js`; usually not needed |
 | `codexExe` | Path to `codex.exe`; when empty, the installer and PATH are scanned |
+| `claudeExe` | Path to `claude.exe`; when empty, the npm global install / PATH is scanned |
+| `roles` | role → executor map (roles: planner/implementer/reviewer/judge; executors: claude/dsh/codex) |
+| `workflows` | named flow → stage list (stages: design/implement/review/judge), any combination |
+| `timeoutMs` | optional per-stage timeout in milliseconds |
 
 Priority: **environment variables > `workbench.config.json` > built-in defaults**.
 
 Supported environment variables: `DEEPSEEK_API_KEY` (or the name in `apiKeyEnv`), `DSH_ROOT`,
 `DSH_EXE`, `DSH_CLI_JS`, `CODEX_EXE`, `CLAUDE_EXE`, `HUB_NO_BROWSER`.
+
+Since v0.2 every successful stage snapshots all docs + `status.json` into
+`jobs/<id>/history/<timestamp>-<stage>/`; each job has a `.lock` file (same job cannot run twice at
+once, different jobs can run in parallel); `hub set` validates transitions unless `--force` is given.
+FAIL reports containing the literal `判定:PASS` in prose are no longer misread as PASS.
 
 > **Secrets belong in environment variables only.** Neither `workbench.config.json` nor this
 > repository stores a key.
@@ -281,7 +301,8 @@ create a new job.
   Firefox cannot start. Verify with `node --check`, text checks, or a pure-Node fake DOM test
 - **The three harnesses may run the same model**: cross-review independence is limited; confirm
   high-risk conclusions yourself
-- **Single instance**: do not point two studio instances at the same `jobs` directory
+- **Concurrency**: one job has a `.lock` file and cannot run twice at once, but do not point two
+  studio instances at the same `jobs` directory (listing/archiving is not a cross-process transaction)
 - Job records are not portable for direct execution (absolute paths); they are best for
   browsing and archiving
 

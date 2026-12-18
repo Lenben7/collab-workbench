@@ -1,8 +1,8 @@
 # collab — 三个 AI 的交接台
 
-我(Claude)策划 → DSH 实现 → Codex 审查 → 我裁决。
+默认分工:Claude 策划 → DSH 实现 → Codex 审查 → Claude 裁决(用 `workbench.config.json` 的 `roles` 可以换执行器)。
 
-三个 AI 之间**没有实时通信**,靠的是这个目录里的文件。谁写完,谁改 `status.json`,下一个接手的人去读。
+三个 AI 之间**没有实时通信**,靠的是这个目录里的文件。每个阶段由工作台(hub)推进状态并写 `status.json`,下一个接手的人去读。
 
 > 安全规范(权限、沙箱、密钥)见 [SECURITY.md](SECURITY.md)。
 
@@ -21,7 +21,7 @@ node C:\AI_Project\collab\bin\hub.mjs new <slug> "任务标题"
 
 填好 `00-spec.md` 后把状态推到 `ready`。
 
-### 2. 让 DSH 实现(两种方式)
+### 2. 让实现方实现(默认 DSH,两种方式)
 
 **自动(推荐)** —— 一条命令,不用开 DSH 界面:
 
@@ -29,7 +29,7 @@ node C:\AI_Project\collab\bin\hub.mjs new <slug> "任务标题"
 node C:\AI_Project\collab\bin\hub.mjs dsh <id>
 ```
 
-它调用 DSH 自带的 `headless` profile:无界面跑一轮,读规格、写产物、写 `10-impl.md`、改状态,然后退出。默认沙箱是 `workspace-write`,只能写当前目录和 `--add-dir` 列出的目录。
+它调用实现方(默认 DSH)自带的 `headless` profile:无界面跑一轮,读规格、写产物与 `10-impl.md`,然后退出;状态由 hub 推进。默认沙箱是 `workspace-write`,只能写当前目录和 `--add-dir` 列出的目录。
 
 需要先设好 `DEEPSEEK_API_KEY`(见下面「一次性配置」)。
 
@@ -90,12 +90,12 @@ DSH 的 CLI 入口默认在它的安装目录里,没进 PATH 时 hub 脚本会�
 - `workflows` 自定义具名流程(阶段固定:design / implement / review / judge,可以任意组合)
 - 换角色和跑自定义流程的命令见下面「常用命令」
 
-### 3. 让 Codex 审查
+### 3. 让审查方审查(默认 Codex)
 ```bash
 node C:\AI_Project\collab\bin\hub.mjs review <id>
 ```
 
-脚本会自动调 `codex.exe` 跑一遍审查,把报告写进 `20-review.md`,并把状态推到 `reviewed`。
+脚本会自动调审查方(默认 `codex.exe`)跑一遍审查,把报告写进 `20-review.md`,并把状态推到 `reviewed`。
 
 审查也可以在 Codex 桌面版里手动做 —— 用 `prompt <id> codex` 生成同样的提示词粘过去即可。
 
@@ -110,7 +110,7 @@ node C:\AI_Project\collab\bin\hub.mjs review <id>
 3. 勾选「顺便创建第一个任务」,填任务名、标题、目标、背景与约束、交付物路径、
    验收标准、明确不做的事、待确认
 4. 点「创建」——它替你跑完 `init` + `new --project`,并把上面填的六项规格写进 `00-spec.md`
-5. 点「一键执行」——DSH 实现、Codex 审查,日志实时滚动,最后给出 PASS / FAIL
+5. 点「一键执行」——按默认流程(实现 → 审查)跑,日志实时滚动,最后给出 PASS / FAIL
    (想跑别的流程就点旁边的「按流程跑…」,从列表选一个流程,或临时填 `full` / `implement,review`)
 6. 工具栏的「角色与流程」按钮可以改 4 个角色分别交给谁(claude / dsh / codex)、编辑具名流程,保存后写进
    `workbench.config.json`,下一次执行立即生效;任务抽屉多了「历史」标签,可以按阶段回看每次快照
@@ -189,9 +189,9 @@ node bin/hub.mjs list                     # 所有任务和状态
 node bin/hub.mjs show <id>                # 看某个任务的全部文件
 node bin/hub.mjs prompt <id> dsh          # 给 DSH 的提示词
 node bin/hub.mjs prompt <id> codex        # 给 Codex 的提示词
-node bin/hub.mjs dsh <id>                 # 自动调 DSH 实现(headless)
-node bin/hub.mjs review <id>              # 自动调 Codex 审查
-node bin/hub.mjs judge <id>               # 自动调 Claude 裁决(写 90-decision.md)
+node bin/hub.mjs dsh <id>                 # 跑实现阶段(执行器由 roles.implementer 决定,默认 DSH)
+node bin/hub.mjs review <id>              # 跑审查阶段(执行器由 roles.reviewer 决定,默认 Codex)
+node bin/hub.mjs judge <id>               # 跑裁决阶段(执行器由 roles.judge 决定,默认 Claude)
 node bin/hub.mjs run <id> --flow auto     # 按流程跑(auto=implement→review,full=再接 judge)
 node bin/hub.mjs run <id> --flow quick    # 跑配置里自定义的流程;也可以用 implement,review 临时指定
 node bin/hub.mjs history <id>             # 看每个阶段结束时的历史快照
@@ -275,7 +275,7 @@ collab/
 
 **这三个 harness 在本机跑的都是 DeepSeek 模型**(`~/.codex/config.toml` 里 `model = "deepseek-flash"`,provider 指向 api.deepseek.com)。所以"三方互审"的实际价值是**换一个上下文、换一套提示词重新看一遍**,不是换一个模型看。高风险的判断别只信它,人要看一眼。
 
-**安全规则看 [SECURITY.md](SECURITY.md)** —— 大白话讲清楚每个 AI 能写哪些文件、哪些会被拦、密钥放哪。一句话版:`hub review` 只读,`hub dsh` 只能写本目录,`danger-full-access` 永远别用。
+**安全规则看 [SECURITY.md](SECURITY.md)** —— 大白话讲清楚每个 AI 能写哪些文件、哪些会被拦、密钥放哪。一句话版:默认 `hub review` 只读、`hub dsh` 只能写工作目录+交接台;换 `roles` 后权限跟着执行器走(见 SECURITY),`danger-full-access` 永远别用。
 
 ## 出问题时
 
@@ -288,7 +288,7 @@ collab/
 | `dsh` 报 MISSING_CREDENTIAL | 没有 `DEEPSEEK_API_KEY` | `setx DEEPSEEK_API_KEY "sk-..."` 后新开终端 |
 | `dsh` 报找不到 DeepSeek Harness.exe | 安装位置变了 | 设 `DSH_ROOT` 指向 `DSH` 目录 |
 | `judge` 报找不到 claude | 全局安装位置变了 | 设 `CLAUDE_EXE` 指向 `claude.exe` |
-| `judge` 说没给出 DECISION | 模型没按格式输出 | 任务仍是「待 Claude 裁决」,在聊天里让我人工接手 |
+| `judge` 说没给出 DECISION | 模型没按格式输出 | 任务仍是「待裁决」,用 `decide` 人工接手 |
 | `dsh` 写不进目标目录 | 沙箱只允许工作目录 | 加 `--cwd <目标目录>` 或 `--add-dir <目录>` |
 | DSH 看不到任务 | 它没读规格 | 把 `prompt <id> dsh` 的输出完整粘进去,别只发一句"看下任务" |
-| 状态不对 | 有人忘了改 `status.json` | `node bin/hub.mjs set <id> <state>` 手动纠 |
+| 状态不对 | 运行中断 / 手动改错 | `node bin/hub.mjs set <id> <state> [--force]` 手动纠 |

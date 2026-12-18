@@ -984,7 +984,7 @@ server.listen(0, '127.0.0.1', () => {
   const port = server.address().port;
   const url = `http://127.0.0.1:${port}/?t=${TOKEN}`;
   console.log('');
-  console.log('  三方协作 · 新建工作区');
+  console.log('  三方协作 · 新建工作区 · v0.2');
   console.log(`  界面地址: ${url}`);
   console.log('  关掉这个窗口就停止服务。');
   if (!API_KEY) {
