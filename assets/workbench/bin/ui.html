@@ -347,11 +347,18 @@
   }
   .tab:hover { background: transparent; color: var(--cyan); transform: none; box-shadow: none; }
   .tab.on { color: var(--cyan); border-bottom-color: var(--cyan); font-weight: 700; text-shadow: var(--glow-text); }
-  .drawer-panel pre {
+  .drawer-panel pre, .drawer-body {
     flex: 1; overflow: auto; margin: 0; padding: 20px 24px; background: transparent;
     font: 13px/1.75 var(--mono); white-space: pre-wrap; word-break: break-word; color: var(--text-soft);
   }
   .drawer-foot { padding: 12px 24px; border-top: 1px solid var(--border); display: flex; gap: 8px; justify-content: flex-end; }
+  .drawer-body.hist { white-space: normal; font-family: inherit; }
+  .hist-toolbar { display: flex; gap: 8px; margin-bottom: 10px; align-items: center; }
+  .hist-toolbar select { flex: 1; }
+  .hist-files { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 10px; }
+  .hist-content { margin: 0; white-space: pre-wrap; word-break: break-word; font: 13px/1.75 var(--mono); color: var(--text-soft); }
+  .settings-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; margin-bottom: 16px; }
+  .settings-grid .field { margin-bottom: 0; }
 
   /* Toast */
   .toasts { position: fixed; right: 24px; bottom: 24px; display: flex; flex-direction: column; gap: 8px; z-index: 60; }
@@ -399,6 +406,7 @@
   <div class="toolbar">
     <button class="primary" id="btnNewWs">新建工作区</button>
     <button id="btnNewTask">追加任务</button>
+    <button class="ghost" id="btnSettings">角色与流程</button>
     <span class="spacer"></span>
     <div class="chips" id="chips">
       <button class="chip on" data-filter="all">全部</button>
@@ -411,7 +419,10 @@
   <section class="panel hidden" id="runpanel">
     <div class="panel-head">
       <h3>执行 <span class="muted" id="runJob"></span></h3>
-      <button class="sm ghost" id="btnRunClose">关闭</button>
+      <div style="display:flex;gap:8px;align-items:center">
+        <button class="sm" id="btnFlowRun">按流程跑…</button>
+        <button class="sm ghost" id="btnRunClose">关闭</button>
+      </div>
     </div>
     <div class="steps" id="steps"></div>
     <div id="runActions" style="display:flex;gap:8px;margin-bottom:12px"></div>
@@ -495,7 +506,7 @@
       <label>谁来裁决</label>
       <select id="decideBy">
         <option value="human">我自己裁决</option>
-        <option value="claude">交给 Claude 自动裁决</option>
+        <option value="claude">交给裁决方自动裁决（roles.judge）</option>
       </select>
       <div class="hint" id="decideByHint"></div>
     </div>
@@ -508,6 +519,55 @@
       <button class="ghost" data-close="dlgDecide">取消</button>
       <button id="btnDecideRevise">退回重修</button>
       <button class="primary" id="btnDecideAccept">接受</button>
+    </div>
+  </div>
+</div>
+
+<!-- 按流程跑 -->
+<div class="modal hidden" id="dlgFlow">
+  <div class="modal-mask" data-close="dlgFlow"></div>
+  <div class="dialog">
+    <h3>按流程跑</h3>
+    <p class="sub" id="flowSub">选择一个流程，或在下面临时写阶段组合。</p>
+    <div class="field">
+      <label>选择流程</label>
+      <select id="flowSelect"></select>
+      <div class="hint" id="flowHint"></div>
+    </div>
+    <div class="field">
+      <label>或临时指定阶段（逗号分隔，可留空）</label>
+      <input type="text" id="flowCustom" placeholder="例如 implement,review">
+      <div class="hint">阶段固定为 design / implement / review / judge；填了这里就优先用它。</div>
+    </div>
+    <div class="foot">
+      <button class="ghost" data-close="dlgFlow">取消</button>
+      <button class="primary" id="btnFlowGo">开始跑</button>
+    </div>
+  </div>
+</div>
+
+<!-- 角色与流程设置 -->
+<div class="modal hidden" id="dlgSettings">
+  <div class="modal-mask" data-close="dlgSettings"></div>
+  <div class="dialog" style="width:min(640px,100%)">
+    <h3>角色与流程</h3>
+    <p class="sub">写进 workbench.config.json；保存后下一次执行立即生效，其它字段保持不变。</p>
+    <div class="settings-grid">
+      <div class="field"><label>设计 planner</label><select id="rolePlanner"><option value="claude">Claude</option><option value="dsh">DSH</option><option value="codex">Codex</option></select></div>
+      <div class="field"><label>实现 implementer</label><select id="roleImplementer"><option value="claude">Claude</option><option value="dsh">DSH</option><option value="codex">Codex</option></select></div>
+      <div class="field"><label>审查 reviewer</label><select id="roleReviewer"><option value="claude">Claude</option><option value="dsh">DSH</option><option value="codex">Codex</option></select></div>
+      <div class="field"><label>裁决 judge</label><select id="roleJudge"><option value="claude">Claude</option><option value="dsh">DSH</option><option value="codex">Codex</option></select></div>
+    </div>
+    <div class="field">
+      <label>流程（一行一个：名字 = 阶段, 阶段）</label>
+      <textarea id="settingsFlows" style="min-height:150px" placeholder="quick = implement"></textarea>
+      <div class="hint">阶段只能是 design / implement / review / judge。名字只能用字母、数字、短横线、下划线；内置 auto / full / implement / review / judge 也可在这里覆盖。</div>
+    </div>
+    <div class="hint">提示：implementer 建议选 dsh 或 codex（有沙箱）；claude 写模式只有工具白名单，没有路径沙箱。</div>
+    <div class="foot">
+      <button class="ghost" data-close="dlgSettings">取消</button>
+      <button id="btnSettingsDefault">填入默认</button>
+      <button class="primary" id="btnSettingsSave">保存</button>
     </div>
   </div>
 </div>
@@ -534,8 +594,9 @@
       <button class="ghost sm" id="btnDrawerClose">关闭</button>
     </div>
     <div class="tabs" id="drawerTabs"></div>
-    <pre id="drawerBody"></pre>
+    <div id="drawerBody" class="drawer-body"></div>
     <div class="drawer-foot">
+      <button class="sm" id="btnDrawerFlow">按流程跑…</button>
       <button class="sm ghost" id="btnCopyDoc">复制</button>
     </div>
   </aside>
@@ -550,12 +611,18 @@ const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': 
 
 const LABEL = { draft: '草稿', ready: '待实现', impl: '已交付', review: '审查中', reviewed: '待裁决', revise: '待重修', accepted: '已接受', rejected: '已放弃' };
 const ACTIVE = ['draft', 'ready', 'impl', 'review', 'revise'];
+const AGENT_NAME = { claude: 'Claude', codex: 'Codex', dsh: 'DSH' };
 
 let jobs = [];
 let filter = 'all';
 let busy = false;
 let decideTarget = null;
 let decideVerdict = 'UNKNOWN';
+let activeRunJob = null;
+let meta = null;
+let drawerHistory = null;
+let histSnap = null;
+let histFile = 'spec';
 
 /* ---------- 工具 ---------- */
 async function api(pathname, body) {
@@ -607,7 +674,7 @@ function renderJobs() {
         '<div class="task-title">' + esc(j.title) +
           '<span class="tag ' + esc(j.state) + '">' + esc(LABEL[j.state] || j.state) + '</span>' +
           (j.state === 'reviewed' && j.verdict ? '<span class="tag verdict-' + (j.verdict === 'PASS' ? 'pass' : 'fail') + '">审查 ' + esc(j.verdict) + '</span>' : '') +
-          (j.state === 'reviewed' && j.decideBy === 'claude' ? '<span class="tag claude">待 Claude 裁决</span>' : '') +
+          (j.state === 'reviewed' && j.decideBy ? '<span class="tag claude">待 ' + esc(AGENT_NAME[j.decideBy] || j.decideBy) + ' 裁决</span>' : '') +
         '</div>' +
         '<div class="task-meta"><span>' + esc(j.owner) + '</span><span>' + esc(fmtTime(j.updated)) + '</span><span class="jid">' + esc(j.id) + '</span></div>' +
       '</div>' +
@@ -681,6 +748,7 @@ function onEvent(ev) {
 }
 async function runJob(id, mode, flow) {
   if (busy) return;
+  activeRunJob = id;
   const body = flow ? { jobId: id, flow: flow } : { jobId: id, mode: mode || 'auto' };
   busy = true;
   open('runpanel');
@@ -757,9 +825,9 @@ function syncDecideUI() {
   const byClaude = $('decideBy').value === 'claude';
   $('decideReasonField').classList.toggle('hidden', byClaude);
   $('btnDecideRevise').classList.toggle('hidden', byClaude);
-  $('btnDecideAccept').textContent = byClaude ? '让 Claude 裁决' : '接受';
+  $('btnDecideAccept').textContent = byClaude ? '让裁决方自动裁决' : '接受';
   $('decideByHint').textContent = byClaude
-    ? '工作台会调起 Claude 自动裁决(通常 30~90 秒),结论直接写进 90-decision.md。'
+    ? '工作台会调起 roles.judge 指定的执行器自动裁决(通常 30~90 秒),结论直接写进 90-decision.md。'
     : '';
   if (byClaude) {
     $('btnDecideAccept').disabled = false;
@@ -778,6 +846,7 @@ function syncDecideButtons() {
 /** 交给 Claude 裁决:工作台直接调起 headless Claude,执行过程和结论实时显示在面板里 */
 async function judgeJob(id) {
   if (busy) return;
+  activeRunJob = id;
   busy = true;
   open('runpanel');
   $('runJob').textContent = id;
@@ -841,7 +910,7 @@ async function submitDecide(action) {
 }
 
 /* ---------- 详情抽屉 ---------- */
-const TABS = [['spec', '规格'], ['impl', '交付'], ['review', '审查'], ['decision', '裁决']];
+const TABS = [['spec', '规格'], ['impl', '交付'], ['review', '审查'], ['decision', '裁决'], ['history', '历史']];
 let drawerJob = null;
 let drawerFiles = {};
 let drawerTab = 'spec';
@@ -850,8 +919,15 @@ function renderDrawer() {
   $('drawerTitle').textContent = (drawerFiles.title || '') + '  ·  ' + (LABEL[drawerFiles.state] || '');
   $('drawerTabs').innerHTML = TABS.map(([k, label]) =>
     '<button class="tab ' + (drawerTab === k ? 'on' : '') + '" data-tab="' + k + '">' + label + '</button>').join('');
-  $('drawerBody').textContent = drawerFiles[drawerTab] || '(还没有这份文件)';
-  $('drawerBody').scrollTop = 0;
+  const body = $('drawerBody');
+  if (drawerTab === 'history') {
+    body.classList.add('hist');
+    renderHistory();
+    return;
+  }
+  body.classList.remove('hist');
+  body.textContent = drawerFiles[drawerTab] || '(还没有这份文件)';
+  body.scrollTop = 0;
 }
 async function openJob(id) {
   try {
@@ -859,10 +935,118 @@ async function openJob(id) {
     if (!r.ok) throw new Error(r.error || '读取失败');
     drawerJob = id;
     drawerFiles = { ...(r.files || {}), title: r.status ? r.status.title : '', state: r.status ? r.status.state : '' };
+    drawerHistory = null; histSnap = null; histFile = 'spec';
     drawerTab = drawerFiles.spec ? 'spec' : (drawerFiles.review ? 'review' : 'impl');
     renderDrawer();
     open('drawer');
   } catch (e) { toast(e.message, 'err'); }
+}
+
+/* ---------- 历史快照 ---------- */
+async function fetchHistory(id) {
+  try {
+    const r = await api('/api/history?id=' + encodeURIComponent(id));
+    drawerHistory = r.ok ? (r.snapshots || []) : [];
+  } catch { drawerHistory = []; }
+}
+function currentHistSnapshot() {
+  if (!drawerHistory || !drawerHistory.length) return null;
+  if (!histSnap || !drawerHistory.some((s) => s.name === histSnap)) histSnap = drawerHistory[drawerHistory.length - 1].name;
+  return drawerHistory.find((s) => s.name === histSnap) || null;
+}
+function renderHistory() {
+  const body = $('drawerBody');
+  if (drawerHistory === null) { body.innerHTML = '<div class="muted">加载历史快照…</div>'; return; }
+  if (!drawerHistory.length) {
+    body.innerHTML = '<div class="muted">这个任务还没有历史快照。每成功跑完一个阶段会在 jobs/&lt;id&gt;/history/ 留一份。</div>';
+    return;
+  }
+  const cur = currentHistSnapshot();
+  const opts = drawerHistory.slice().reverse().map((s) =>
+    '<option value="' + esc(s.name) + '"' + (s.name === histSnap ? ' selected' : '') + '>' + esc(s.name) + '</option>').join('');
+  const files = [['spec', '规格'], ['impl', '交付'], ['review', '审查'], ['decision', '裁决'], ['status', 'status']];
+  const btns = files.map(([k, label]) =>
+    '<button class="sm ' + (histFile === k ? 'primary' : 'ghost') + '" data-hist-file="' + k + '">' + label + '</button>').join('');
+  body.innerHTML =
+    '<div class="hist-toolbar"><select id="histSnapSel">' + opts + '</select></div>' +
+    '<div class="hist-files">' + btns + '</div>' +
+    '<pre class="hist-content">' + esc((cur && cur.files ? cur.files[histFile] : '') || '(这份快照里没有该文件)') + '</pre>';
+  const sel = document.getElementById('histSnapSel');
+  if (sel) sel.onchange = () => { histSnap = sel.value; renderHistory(); };
+  body.querySelectorAll('[data-hist-file]').forEach((b) => {
+    b.onclick = () => { histFile = b.dataset.histFile; renderHistory(); };
+  });
+}
+
+/* ---------- 角色 / 流程 / 元信息 ---------- */
+async function loadMeta() {
+  try { const r = await api('/api/meta'); if (r.ok) meta = r; } catch { /* 忽略 */ }
+  return meta;
+}
+function flowStagesText(name) {
+  const st = meta && meta.flows ? meta.flows[name] : null;
+  return st ? st.join(' → ') : '';
+}
+async function openFlowDialog(id) {
+  if (!id) { toast('先打开一个任务', 'err'); return; }
+  if (busy) { toast('正在执行,先等它跑完'); return; }
+  activeRunJob = id;
+  await loadMeta();
+  const flows = (meta && meta.flows) || {};
+  $('flowSub').textContent = '任务 ' + id + '：选择一个流程，或在下面临时写阶段组合。';
+  $('flowSelect').innerHTML = Object.keys(flows).map((n) =>
+    '<option value="' + esc(n) + '">' + esc(n) + ' — ' + esc(flows[n].join(' → ')) + '</option>').join('');
+  $('flowCustom').value = '';
+  $('flowHint').textContent = '当前选中：' + (flowStagesText($('flowSelect').value) || '—');
+  open('dlgFlow');
+}
+async function openSettings() {
+  await loadMeta();
+  const roles = (meta && meta.roles) || { planner: 'claude', implementer: 'dsh', reviewer: 'codex', judge: 'claude' };
+  $('rolePlanner').value = roles.planner;
+  $('roleImplementer').value = roles.implementer;
+  $('roleReviewer').value = roles.reviewer;
+  $('roleJudge').value = roles.judge;
+  const flows = (meta && meta.flows) || {};
+  $('settingsFlows').value = Object.entries(flows).map(([name, st]) => name + ' = ' + st.join(', ')).join('\n');
+  open('dlgSettings');
+}
+function parseFlowsText(text) {
+  const out = {};
+  for (const raw of String(text || '').split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) continue;
+    const m = line.match(/^([a-zA-Z0-9_-]+)\s*=\s*(.+)$/);
+    if (!m) throw new Error('流程格式不对：「' + line + '」（应为 名字 = 阶段1, 阶段2）');
+    const stages = m[2].split(',').map((s) => s.trim()).filter(Boolean);
+    if (!stages.length) throw new Error('流程 ' + m[1] + ' 没有阶段');
+    out[m[1]] = stages;
+  }
+  return out;
+}
+async function saveSettingsFromForm() {
+  const roles = {
+    planner: $('rolePlanner').value,
+    implementer: $('roleImplementer').value,
+    reviewer: $('roleReviewer').value,
+    judge: $('roleJudge').value,
+  };
+  const workflows = parseFlowsText($('settingsFlows').value);
+  const r = await api('/api/settings', { roles, workflows });
+  if (!r.ok) throw new Error(r.error || '保存失败');
+  meta = null;
+  await loadMeta();
+  close('dlgSettings');
+  toast('已保存，下一次执行生效', 'ok');
+  loadJobs();
+}
+function fillDefaultSettings() {
+  $('rolePlanner').value = 'claude';
+  $('roleImplementer').value = 'dsh';
+  $('roleReviewer').value = 'codex';
+  $('roleJudge').value = 'claude';
+  $('settingsFlows').value = 'auto = implement, review\nfull = implement, review, judge\nimplement = implement\nreview = review\njudge = judge';
+  toast('已填入默认值，点保存生效', 'ok');
 }
 
 /* ---------- 创建 ---------- */
@@ -899,12 +1083,13 @@ async function createWs() {
 }
 function openDecideOrRun(id) {
   // 新建完直接问要不要跑
+  activeRunJob = id;
   $('runActions').innerHTML = '';
   open('runpanel');
   $('runJob').textContent = id;
   $('steps').innerHTML = '';
   $('log').textContent = '';
-  step('▸ 任务已建好,点「开始执行」跑 DSH 实现 + Codex 审查');
+  step('▸ 任务已建好,点「开始执行」按默认流程跑（实现 → 审查）');
   $('runActions').innerHTML = '<button class="primary sm" data-act="run" data-id="' + esc(id) + '">开始执行</button> ' +
     '<button class="sm" data-act="flow" data-id="' + esc(id) + '">按流程跑…</button>';
 }
@@ -969,11 +1154,37 @@ $('btnDecideAccept').onclick = () => ($('decideBy').value === 'claude' ? submitD
 $('btnDecideRevise').onclick = () => submitDecide('revise');
 $('btnConfirmOk').onclick = () => settleConfirm(true);
 $('btnRunClose').onclick = () => close('runpanel');
+$('btnSettings').onclick = async () => { try { await openSettings(); } catch (e) { toast(e.message, 'err'); } };
+$('btnFlowRun').onclick = async () => { try { await openFlowDialog(activeRunJob || drawerJob); } catch (e) { toast(e.message, 'err'); } };
+$('btnDrawerFlow').onclick = async () => { try { await openFlowDialog(drawerJob); } catch (e) { toast(e.message, 'err'); } };
+$('flowSelect').onchange = () => { $('flowHint').textContent = '当前选中：' + (flowStagesText($('flowSelect').value) || '—'); };
+$('btnFlowGo').onclick = () => {
+  const custom = $('flowCustom').value.trim();
+  const flow = custom || $('flowSelect').value;
+  if (!flow) { toast('没有可用流程', 'err'); return; }
+  close('dlgFlow');
+  close('drawer'); drawerJob = null;
+  runJob(activeRunJob, 'auto', flow);
+};
+$('btnSettingsDefault').onclick = fillDefaultSettings;
+$('btnSettingsSave').onclick = async () => {
+  $('btnSettingsSave').disabled = true;
+  try { await saveSettingsFromForm(); } catch (e) { toast(e.message, 'err'); } finally { $('btnSettingsSave').disabled = false; }
+};
 $('btnDrawerClose').onclick = () => { close('drawer'); drawerJob = null; };
 $('drawerMask').onclick = () => { close('drawer'); drawerJob = null; };
 $('btnCopyLog').onclick = async () => { try { await navigator.clipboard.writeText($('log').textContent); toast('日志已复制', 'ok'); } catch { toast('复制失败', 'err'); } };
 $('btnClearLog').onclick = () => { $('log').textContent = ''; };
-$('btnCopyDoc').onclick = async () => { try { await navigator.clipboard.writeText($('drawerBody').textContent); toast('已复制', 'ok'); } catch { toast('复制失败', 'err'); } };
+$('btnCopyDoc').onclick = async () => {
+  let text = '';
+  if (drawerTab === 'history') {
+    const cur = currentHistSnapshot();
+    text = cur && cur.files ? (cur.files[histFile] || '') : '';
+  } else {
+    text = drawerFiles[drawerTab] || '';
+  }
+  try { await navigator.clipboard.writeText(text); toast('已复制', 'ok'); } catch { toast('复制失败', 'err'); }
+};
 
 document.addEventListener('click', async (e) => {
   const closer = e.target.closest('[data-close]');
@@ -991,11 +1202,7 @@ document.addEventListener('click', async (e) => {
       switch (btn.dataset.act) {
         case 'run': runJob(id, 'auto'); break;
         case 'review': runJob(id, 'review'); break;
-        case 'flow': {
-          const f = window.prompt('流程名（内置 auto / full / implement / review / judge，或配置里的名字、或 implement,review 这样逗号分隔）', 'auto');
-          if (f && f.trim()) runJob(id, 'auto', f.trim());
-          break;
-        }
+        case 'flow': await openFlowDialog(id); break;
         case 'decide': openDecide(id); break;
         case 'view': await openJob(id); drawerTab = 'decision'; renderDrawer(); break;
         case 'archive': await archive(id); break;
@@ -1005,7 +1212,15 @@ document.addEventListener('click', async (e) => {
   }
 
   const tab = e.target.closest('button[data-tab]');
-  if (tab) { drawerTab = tab.dataset.tab; renderDrawer(); return; }
+  if (tab) {
+    drawerTab = tab.dataset.tab;
+    renderDrawer();
+    if (drawerTab === 'history' && drawerJob && drawerHistory === null) {
+      await fetchHistory(drawerJob);
+      if (drawerJob) renderDrawer();
+    }
+    return;
+  }
 
   const chip = e.target.closest('.chip');
   if (chip) {
@@ -1022,7 +1237,7 @@ document.addEventListener('click', async (e) => {
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
   if (!$('dlgConfirm').classList.contains('hidden')) { settleConfirm(false); return; }
-  ['dlgWs', 'dlgTask', 'dlgDecide'].forEach((id) => { if (!$(id).classList.contains('hidden')) close(id); });
+  ['dlgWs', 'dlgTask', 'dlgDecide', 'dlgFlow', 'dlgSettings'].forEach((id) => { if (!$(id).classList.contains('hidden')) close(id); });
   if (!$('drawer').classList.contains('hidden')) { close('drawer'); drawerJob = null; }
 });
 

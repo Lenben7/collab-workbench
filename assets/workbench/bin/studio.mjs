@@ -69,15 +69,82 @@ function userEnv(name) {
 }
 
 // 本机配置(workbench.config.json):换设备时由 collab-workbench skill 写入
+const CONFIG_PATH = path.join(ROOT, 'workbench.config.json');
 let CONFIG = {};
-try { CONFIG = JSON.parse(fs.readFileSync(path.join(ROOT, 'workbench.config.json'), 'utf8')); } catch { /* 没有配置 */ }
+try { CONFIG = JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8')); } catch { /* 没有配置 */ }
 const KEY_ENV = /^[A-Z_][A-Z0-9_]*$/.test(String(CONFIG.apiKeyEnv || ''))
   ? String(CONFIG.apiKeyEnv) : 'DEEPSEEK_API_KEY';
 const API_KEY = process.env[KEY_ENV] || userEnv(KEY_ENV);
 const PLACEHOLDER = '(一句话:做完之后,什么会变好)';
-const ROLES = { planner: 'claude', implementer: 'dsh', reviewer: 'codex', judge: 'claude',
-  ...(CONFIG.roles && typeof CONFIG.roles === 'object' ? CONFIG.roles : {}) };
+const ROLE_DEFAULTS = { planner: 'claude', implementer: 'dsh', reviewer: 'codex', judge: 'claude' };
+const FLOW_DEFAULTS = {
+  auto: ['implement', 'review'],
+  full: ['implement', 'review', 'judge'],
+  implement: ['implement'],
+  review: ['review'],
+  judge: ['judge'],
+};
+const AGENT_IDS = ['claude', 'dsh', 'codex'];
+const STAGE_IDS = ['design', 'implement', 'review', 'judge'];
+const ROLE_KEYS = Object.keys(ROLE_DEFAULTS);
+
+function effectiveRoles(cfg = CONFIG) {
+  const out = { ...ROLE_DEFAULTS };
+  const custom = cfg && cfg.roles;
+  if (custom && typeof custom === 'object' && !Array.isArray(custom)) {
+    for (const k of ROLE_KEYS) {
+      if (typeof custom[k] === 'string' && AGENT_IDS.includes(custom[k])) out[k] = custom[k];
+    }
+  }
+  return out;
+}
+function effectiveFlows(cfg = CONFIG) {
+  const out = {};
+  for (const [k, v] of Object.entries(FLOW_DEFAULTS)) out[k] = v.slice();
+  const custom = cfg && cfg.workflows;
+  if (custom && typeof custom === 'object' && !Array.isArray(custom)) {
+    for (const [name, stages] of Object.entries(custom)) {
+      if (!/^[a-zA-Z0-9_-]{1,40}$/.test(name)) continue;
+      if (Array.isArray(stages) && stages.length && stages.every((s) => STAGE_IDS.includes(s))) out[name] = stages.slice();
+    }
+  }
+  return out;
+}
+let ROLES = effectiveRoles();
 const agentLabel = (a) => ({ claude: 'Claude', codex: 'Codex', dsh: 'DSH' }[a] || a);
+
+/** 保存界面里改的角色与流程到 workbench.config.json(保留其它字段) */
+function saveSettings(body) {
+  if (!body || typeof body !== 'object') throw new Error('请求体必须是 JSON 对象');
+  const rolesIn = body.roles;
+  if (!rolesIn || typeof rolesIn !== 'object' || Array.isArray(rolesIn)) throw new Error('roles 必须是对象');
+  for (const k of Object.keys(rolesIn)) {
+    if (!(k in ROLE_DEFAULTS)) throw new Error(`未知角色: ${k}`);
+  }
+  const roles = {};
+  for (const k of ROLE_KEYS) {
+    const v = rolesIn[k];
+    if (!AGENT_IDS.includes(v)) throw new Error(`角色 ${k} 必须是 ${AGENT_IDS.join(' / ')}`);
+    roles[k] = v;
+  }
+  const flows = {};
+  const wfIn = body.workflows === undefined ? {} : body.workflows;
+  if (!wfIn || typeof wfIn !== 'object' || Array.isArray(wfIn)) throw new Error('workflows 必须是对象');
+  const entries = Object.entries(wfIn);
+  if (entries.length > 50) throw new Error('流程数量太多(最多 50 个)');
+  for (const [name, stages] of entries) {
+    if (!/^[a-zA-Z0-9_-]{1,40}$/.test(name)) throw new Error(`流程名 "${name}" 只能用字母、数字、短横线、下划线(最多 40 字)`);
+    if (!Array.isArray(stages) || !stages.length || !stages.every((s) => STAGE_IDS.includes(s))) {
+      throw new Error(`流程 ${name} 只能包含阶段: ${STAGE_IDS.join(' / ')}`);
+    }
+    flows[name] = stages.slice();
+  }
+  const next = { ...CONFIG, roles, workflows: flows };
+  fs.writeFileSync(CONFIG_PATH, JSON.stringify(next, null, 2) + '\n');
+  CONFIG = next;
+  ROLES = effectiveRoles();
+  return { roles: ROLES, flows: effectiveFlows() };
+}
 // 每个任务单独一条"正在跑"的记录:不同任务可以同时执行,同一任务不能重复跑
 const runningJobs = new Set();
 
@@ -775,6 +842,21 @@ async function handler(req, res) {
       const projects = [...alive].map(([p, n]) => ({ path: p, count: n })).sort((a, b) => a.path.localeCompare(b.path));
       return json(res, 200, { ok: true, projects });
     }
+    if (url.pathname === '/api/meta' && req.method === 'GET') {
+      return json(res, 200, {
+        ok: true,
+        roles: ROLES,
+        flows: effectiveFlows(),
+        defaults: { roles: ROLE_DEFAULTS, flows: FLOW_DEFAULTS },
+        agents: AGENT_IDS,
+        stages: STAGE_IDS,
+      });
+    }
+    if (url.pathname === '/api/settings' && req.method === 'POST') {
+      const body = await readBody(req);
+      const saved = saveSettings(body);
+      return json(res, 200, { ok: true, ...saved });
+    }
     if (url.pathname === '/api/pick' && req.method === 'POST') {
       const dir = pickDirectory();
       return json(res, 200, { ok: true, dir });
@@ -806,6 +888,31 @@ async function handler(req, res) {
         files[k] = text.length > 30000 ? text.slice(0, 30000) + '\n\n…(已截断)' : text;
       }
       return json(res, 200, { ok: true, status, files });
+    }
+    if (url.pathname === '/api/history' && req.method === 'GET') {
+      const id = url.searchParams.get('id') || '';
+      if (!/^[A-Za-z0-9._-]+$/.test(id)) throw new Error('任务 id 不合法');
+      const hroot = path.join(JOBS_DIR, id, 'history');
+      if (!fs.existsSync(path.join(JOBS_DIR, id, 'status.json'))) throw new Error('找不到这个任务');
+      const snapshots = [];
+      if (fs.existsSync(hroot)) {
+        const names = fs.readdirSync(hroot, { withFileTypes: true })
+          .filter((d) => d.isDirectory()).map((d) => d.name).sort();
+        for (const name of names) {
+          const sdir = path.join(hroot, name);
+          const files = {};
+          for (const [k, file] of [['spec', '00-spec.md'], ['impl', '10-impl.md'], ['review', '20-review.md'],
+            ['decision', '90-decision.md'], ['status', 'status.json']]) {
+            const f = path.join(sdir, file);
+            if (!fs.existsSync(f)) continue;
+            const text = fs.readFileSync(f, 'utf8');
+            files[k] = text.length > 30000 ? text.slice(0, 30000) + '\n\n…(已截断)' : text;
+          }
+          const m = name.match(/-(design|implement|review|judge)(?:-\d+)?$/);
+          snapshots.push({ name, stage: m ? m[1] : '', files });
+        }
+      }
+      return json(res, 200, { ok: true, snapshots });
     }
     if (url.pathname === '/api/archive' && req.method === 'POST') {
       const body = await readBody(req);
