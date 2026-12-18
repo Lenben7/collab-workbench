@@ -76,6 +76,20 @@ node scripts/setup.mjs <子命令>
 }
 ```
 
+可选配置(不写就是默认行为):`roles`(角色 → 执行器映射:planner / implementer / reviewer / judge
+→ claude / dsh / codex)、`workflows`(具名流程 → design / implement / review / judge 阶段列表)、
+`timeoutMs`(单阶段超时)。例如想让 Claude 做审查、Codex 做裁决:
+
+```json
+{
+  "roles": { "reviewer": "claude", "judge": "codex" },
+  "workflows": { "quick": ["implement"] }
+}
+```
+
+流程用 `node <root>/bin/hub.mjs run <id> --flow <名字>` 执行;每个阶段结束会在
+`jobs/<id>/history/<时间>-<阶段>/` 留快照。完整说明见工作台 README.md。
+
 只改现有工作台的配置(不重新安装代码):
 
 ```bash

@@ -4,5 +4,16 @@
   "dshRoot": "C:\\DSH",
   "dshExe": "",
   "dshCliJs": "",
-  "codexExe": ""
+  "codexExe": "",
+  "claudeExe": "",
+  "roles": {
+    "planner": "claude",
+    "implementer": "dsh",
+    "reviewer": "codex",
+    "judge": "claude"
+  },
+  "workflows": {
+    "auto": ["implement", "review"],
+    "full": ["implement", "review", "judge"]
+  }
 }

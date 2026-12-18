@@ -1,7 +1,7 @@
 # 三方协作协议(hub)
 
 > 本目录是 Claude Code / DSH / Codex 三个 AI 之间的交接台。
-> **任何 AI 进入本目录工作前,先读完本文件。** 最后更新:2026-12-01。
+> **任何 AI 进入本目录工作前,先读完本文件。** 最后更新:2026-12-18。
 
 ## 角色
 
@@ -10,6 +10,23 @@
 | 编排 | Claude Code | 拆任务、写规格、定验收标准、最终裁决 | `00-spec.md`、`90-decision.md`、`status.json` |
 | 实现 | DSH(DeepSeek Harness) | 按规格动手做,交付产物 | `10-impl.md` |
 | 审查 | Codex | 对照规格挑错,给通过/不通过 | `20-review.md` |
+
+上面的「谁」是**默认映射**,不是硬编码。`workbench.config.json` 里可以改:
+
+```json
+{
+  "roles": {
+    "planner": "claude",
+    "implementer": "dsh",
+    "reviewer": "codex",
+    "judge": "claude"
+  }
+}
+```
+
+角色名固定为 `planner / implementer / reviewer / judge`,执行器可选 `claude / dsh / codex`。
+下文按默认映射写,写「Claude / DSH / Codex」时请对应到实际承担该角色的执行器。
+注意:给 `implementer` 换执行器要选能写文件的那个(`dsh` / `codex` 有沙箱;`claude` 写模式只有工具白名单,没有路径沙箱)。
 
 ## 铁律
 
@@ -78,15 +95,31 @@ node bin/hub.mjs list             # Claude 看到标记后接手,用 decide 落�
 
 工作台里选择「交给 Claude 自动裁决」时,会先跑 `delegate` 再跑 `judge`;结论由 hub 落盘,裁决人记为「Claude(自动裁决)」。聊天里的 Claude 仍可用 `decide` 复核或覆盖。
 
+### 流程与历史(v0.2)
+
+阶段固定四个: `design`(写/补全 `00-spec.md`) → `implement`(写 `10-impl.md`) →
+`review`(写 `20-review.md`) → `judge`(写 `90-decision.md`)。流程是这些阶段的任意组合:
+
+- 内置: `auto` = implement→review,`full` = implement→review→judge,`implement`,`review`,`judge`
+- 可在 `workbench.config.json` 的 `workflows` 里自定义,如 `"quick": ["implement"]`
+- 命令行: `node bin/hub.mjs run <id> --flow <名字>`;也可以 `--flow implement,review` 临时指定
+- 每个阶段会校验前置状态和产物;跑完会把当时的全部文档 + status 快照到
+  `jobs/<id>/history/<时间>-<阶段>/`,`node bin/hub.mjs history <id>` 可列出来
+- 同一个任务有 `.lock` 文件锁,不能并发跑;不同任务可以同时跑
+- 手动 `hub set` 默认校验状态流转,确实要跳步加 `--force`
+
 ## 常用命令
 
 ```bash
 node bin/hub.mjs list                     # 看所有任务和状态
 node bin/hub.mjs show <id>                # 看某个任务的完整内容
-node bin/hub.mjs prompt <id> dsh          # 生成给 DSH 的标准提示词
-node bin/hub.mjs review <id>              # 自动调用 Codex 做审查,写 20-review.md
-node bin/hub.mjs judge <id>               # 自动调用 Claude 裁决,写 90-decision.md
-node bin/hub.mjs set <id> <state> --owner dsh
+node bin/hub.mjs run <id> --flow auto     # 按流程跑:implement → review
+node bin/hub.mjs run <id> --flow full     # implement → review → judge
+node bin/hub.mjs history <id>             # 看历史快照
+node bin/hub.mjs prompt <id> implementer  # 生成给实现方的标准提示词(也认 dsh/codex/claude)
+node bin/hub.mjs review <id>              # 跑审查阶段(执行器由 roles.reviewer 决定)
+node bin/hub.mjs judge <id>               # 跑裁决阶段(执行器由 roles.judge 决定)
+node bin/hub.mjs set <id> <state> --owner dsh [--force]
 ```
 
 ## 已知边界

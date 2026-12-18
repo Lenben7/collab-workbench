@@ -4,6 +4,34 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-18
+
+### 主要变化：让协作流程可配置
+
+- **角色与执行器解耦**：`workbench.config.json` 新增 `roles`
+  (`planner / implementer / reviewer / judge` → `claude / dsh / codex`)；`dsh / review / judge`
+  变成阶段快捷名，实际执行器由角色映射决定；`prompt` 支持角色名（兼容旧参数）。
+- **流程可配**：新增 `hub run <id> --flow <名称>`；内置 `auto`(implement→review)、
+  `full`(implement→review→judge)、`implement`、`review`、`judge`，也可以在
+  `workbench.config.json` 的 `workflows` 里自定义，或 `--flow implement,review` 临时指定。
+  新增 `design` 阶段（planner 补全 `00-spec.md`）。
+- **历史快照**：每个阶段成功结束把当时的文档 + `status.json` 存到
+  `jobs/<id>/history/<时间>-<阶段>/`，`hub history <id>` 查看。
+- **并发**：同一任务用 `.lock` 文件锁，不同任务可以在 studio 里同时执行；
+  任务支持 `--add-dir` 记录多个工作目录（`status.json` 的 `addDirs`）。
+- **状态校验**：`hub set` 默认校验状态流转，`--force` 才允许跳步。
+- **判定解析修正**：只认行首的 `判定: PASS/FAIL`（hub / studio / ui），
+  FAIL 报告正文里出现 "判定:PASS" 不会再被误判为通过。
+- **studio**：支持自定义流程入口「按流程跑…」；`/api/run` 接受 `flow` 字段。
+- **测试**：新增 roles 配置校验、流程执行（mock 执行器）、状态流转、判定锚定、文件锁等用例（11 → 18）。
+
+### 兼容性说明
+
+- 默认角色映射与原行为一致（Claude 设计/裁决、DSH 实现、Codex 审查），原命令保持可用。
+- `decide` 仍允许人工/裁决方直接落结论（不受状态流转校验限制）；`hub set` 才校验。
+- 给 `implementer` 换执行器时要选可覆写文件的执行器：`dsh` / `codex` 有沙箱，
+  `claude` 写模式仅有工具白名单，没有路径沙箱。
+
 ## [0.1.0] - 2026-12-02
 
 首个发布版本：一个用**文件交接**把 Claude / DSH / Codex 串起来的本地工作台。

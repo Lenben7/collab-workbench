@@ -148,6 +148,7 @@ node --test tests/hub.test.mjs
 - **新建工作区**:选目录 → 登记协作说明 → 可选创建第一个任务
 - **追加任务**:挂到已有工作区下,填完整规格(背景、交付物、验收标准、不做的事、待确认)
 - **一键执行**:DSH 实现 → Codex 审查,日志实时滚动,最后显示 PASS / FAIL
+- **按流程跑…**:输入流程名(内置 `auto` / `full` / `implement` / `review` / `judge`,或配置里自定义的任意阶段组合)
 - **裁决**:人工裁决或交给 headless Claude;理由写进 `90-decision.md`
 - **任务抽屉**:按「规格 / 交付 / 审查 / 裁决」翻看全部文件
 - **归档**:移到 `jobs/_archive`,不会删除
@@ -162,12 +163,15 @@ node bin/hub.mjs check                 # 环境自检
 node bin/hub.mjs list                  # 所有任务和状态
 node bin/hub.mjs show <id>             # 看任务的全部文件
 node bin/hub.mjs new <slug> "标题" --project "D:\项目"
-node bin/hub.mjs prompt <id> dsh       # 生成给 DSH 的提示词(可粘贴到桌面版)
-node bin/hub.mjs dsh <id>              # 自动调 DSH headless 实现
-node bin/hub.mjs review <id>           # 自动调 Codex 审查
-node bin/hub.mjs judge <id>            # 自动调 headless Claude 裁决
+node bin/hub.mjs prompt <id> implementer  # 生成给实现方的提示词(也认 dsh / codex / claude)
+node bin/hub.mjs run <id> --flow auto   # 按流程跑(auto=implement→review,full=再跟 judge)
+node bin/hub.mjs run <id> --flow implement,review  # 也可以逗号临时指定阶段
+node bin/hub.mjs history <id>           # 查看每个阶段结束时的历史快照
+node bin/hub.mjs dsh <id>              # 跑实现阶段(执行器由 roles.implementer 决定,默认 DSH)
+node bin/hub.mjs review <id>           # 跑审查阶段(执行器由 roles.reviewer 决定,默认 Codex)
+node bin/hub.mjs judge <id>            # 跑裁决阶段(执行器由 roles.judge 决定,默认 Claude)
 node bin/hub.mjs decide <id> accept|revise|reject [--reason "..."]
-node bin/hub.mjs set <id> <state> --owner dsh
+node bin/hub.mjs set <id> <state> --owner dsh [--force]
 ```
 
 ---
@@ -182,7 +186,18 @@ node bin/hub.mjs set <id> <state> --owner dsh
   "dshRoot": "D:\\Tools\\DSH",
   "dshExe": "",
   "dshCliJs": "",
-  "codexExe": ""
+  "codexExe": "",
+  "claudeExe": "",
+  "roles": {
+    "planner": "claude",
+    "implementer": "dsh",
+    "reviewer": "codex",
+    "judge": "claude"
+  },
+  "workflows": {
+    "auto": ["implement", "review"],
+    "full": ["implement", "review", "judge"]
+  }
 }
 ```
 
@@ -193,11 +208,19 @@ node bin/hub.mjs set <id> <state> --owner dsh
 | `dshExe` | 直接指定 `DeepSeek Harness.exe`,优先于 `dshRoot` |
 | `dshCliJs` | DSH 的 `cli.js`,一般不用填 |
 | `codexExe` | `codex.exe` 路径;不填会自动扫描安装目录和 PATH |
+| `claudeExe` | `claude.exe` 路径;不填会自动找 npm 全局安装位置 / PATH |
+| `roles` | 角色 → 执行器(角色固定:planner / implementer / reviewer / judge;执行器:claude / dsh / codex) |
+| `workflows` | 具名流程 → 阶段列表(阶段固定:design / implement / review / judge,可任意组合) |
+| `timeoutMs` | 可选的单阶段超时(毫秒) |
 
 优先级:**环境变量 > `workbench.config.json` > 代码默认值**。
 
 支持的环境变量:`DEEPSEEK_API_KEY`(或 `apiKeyEnv` 指定的名字)、`DSH_ROOT`、
 `DSH_EXE`、`DSH_CLI_JS`、`CODEX_EXE`、`CLAUDE_EXE`、`HUB_NO_BROWSER`。
+
+**v0.2 起的流程能力**:每个阶段成功结束会把当时的全部文档 + `status.json` 快照到
+`jobs/<id>/history/<时间>-<阶段>/`;同一个任务有 `.lock` 文件锁不能并发跑,不同任务可以同时跑;
+手动 `hub set` 默认校验状态流转,确实要跳步加 `--force`。
 
 > **密钥只放环境变量。** `workbench.config.json` 和本仓库都不存密钥。
 
@@ -262,7 +285,7 @@ node scripts/setup.mjs doctor
 - **DSH 沙箱里不能跑浏览器**:headless 环境禁止命名管道,Chrome / Firefox 无法启动,
   验证请用 `node --check`、文本检查或纯 Node 假 DOM 测试
 - **三个 harness 可能跑同一个模型**:互审的独立性有限,高风险结论仍需人确认
-- **单实例**:不要同时用两个 studio 操作同一个 `jobs` 目录
+- **并发**:同一任务有 `.lock` 文件锁,不会并发执行;但不要同时用两个 studio 操作同一个 `jobs` 目录(列表、归档等不是跨进程事务)
 - 任务记录不适合跨设备直接执行(绝对路径),适合查看和归档
 
 ---

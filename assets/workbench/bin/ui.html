@@ -652,7 +652,7 @@ function step(text, cls) {
 function appendLog(tag, line) {
   const s = document.createElement('span');
   s.className = tag === 'dsh' ? 'dsh' : tag === 'claude' ? 'claude' : 'review';
-  const prefix = tag === 'dsh' ? '[DSH] ' : tag === 'claude' ? '[Claude] ' : '[Codex] ';
+  const prefix = tag === 'dsh' ? '[DSH] ' : tag === 'claude' ? '[Claude] ' : tag === 'codex' ? '[Codex] ' : tag === 'run' ? '[运行] ' : '[' + tag + '] ';
   s.textContent = prefix + line + '\n';
   $('log').appendChild(s);
   if ($('log').childNodes.length > 800) $('log').removeChild($('log').firstChild);
@@ -664,7 +664,7 @@ function onEvent(ev) {
   else if (ev.phase === 'done') {
     if (ev.decision) {
       const label = { accepted: '接受', revise: '打回重修', rejected: '放弃' }[ev.decision] || ev.decision;
-      step('✓ Claude 裁决:' + label, ev.decision === 'accepted' ? 'ok' : 'err');
+      step('✓ 裁决:' + label, ev.decision === 'accepted' ? 'ok' : 'err');
       $('runActions').innerHTML = '<button class="primary sm" data-act="view" data-id="' + esc(ev.jobId) + '">查看裁决</button>';
     } else {
       const pass = ev.verdict === 'PASS';
@@ -679,8 +679,9 @@ function onEvent(ev) {
     }
   } else if (ev.phase === 'error') step('✕ ' + ev.message, 'err');
 }
-async function runJob(id, mode) {
+async function runJob(id, mode, flow) {
   if (busy) return;
+  const body = flow ? { jobId: id, flow: flow } : { jobId: id, mode: mode || 'auto' };
   busy = true;
   open('runpanel');
   $('runJob').textContent = id;
@@ -691,7 +692,7 @@ async function runJob(id, mode) {
   try {
     const resp = await fetch('/api/run?t=' + encodeURIComponent(T), {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ jobId: id, mode: mode || 'auto' }),
+      body: JSON.stringify(body),
     });
     if (!resp.ok || !resp.body) throw new Error('服务没有响应');
     const reader = resp.body.getReader();
@@ -719,25 +720,32 @@ async function runJob(id, mode) {
 }
 
 /* ---------- 裁决弹窗 ---------- */
+function parseVerdictText(text) {
+  for (const line of String(text || '').split(/\r?\n/)) {
+    const m = line.match(/^\s*(?:#{1,6}\s*)?(?:\*\*)?\s*判定\s*[:：]\s*(?:\*\*)?\s*(PASS|FAIL)\b/i);
+    if (m) return m[1].toUpperCase();
+  }
+  return 'UNKNOWN';
+}
 async function openDecide(id) {
   try {
     const r = await api('/api/job?id=' + encodeURIComponent(id));
     if (!r.ok) throw new Error(r.error || '读取失败');
     decideTarget = id;
     const review = r.files.review || '';
-    decideVerdict = /判定[:：]\s*PASS/.test(review) ? 'PASS' : (/判定[:：]\s*FAIL/.test(review) ? 'FAIL' : 'UNKNOWN');
+    decideVerdict = parseVerdictText(review);
     const v = $('decideVerdict');
     v.className = 'verdict ' + (decideVerdict === 'PASS' ? 'pass' : decideVerdict === 'FAIL' ? 'fail' : 'unknown');
     v.innerHTML = decideVerdict === 'UNKNOWN'
       ? '尚未审查,或审查报告为空'
-      : 'Codex 判定:' + decideVerdict + ' <small>' + (r.status ? esc(r.status.title) : '') + '</small>';
+      : '审查判定:' + decideVerdict + ' <small>' + (r.status ? esc(r.status.title) : '') + '</small>';
     $('decideSub').textContent = (r.status ? r.status.title : id) + ' · 理由会写进 90-decision.md';
     $('decideReason').value = '';
     $('decideReasonLabel').textContent = decideVerdict === 'FAIL' ? '裁决理由(接受时必填)' : '裁决理由(建议填写)';
     $('decideHint').textContent = decideVerdict === 'FAIL'
       ? '接受等于覆盖审查结论,必须说明理由。'
       : (decideVerdict === 'UNKNOWN' ? '没有找到审查报告,接受会记为「无审查依据」。' : '');
-    $('decideBy').value = (r.status && r.status.decideBy === 'claude') ? 'claude' : 'human';
+    $('decideBy').value = (r.status && r.status.decideBy) ? 'claude' : 'human';
     syncDecideUI();
     open('dlgDecide');
     setTimeout(() => ($('decideBy').value === 'claude' ? null : $('decideReason').focus()), 50);
@@ -897,7 +905,8 @@ function openDecideOrRun(id) {
   $('steps').innerHTML = '';
   $('log').textContent = '';
   step('▸ 任务已建好,点「开始执行」跑 DSH 实现 + Codex 审查');
-  $('runActions').innerHTML = '<button class="primary sm" data-act="run" data-id="' + esc(id) + '">开始执行</button>';
+  $('runActions').innerHTML = '<button class="primary sm" data-act="run" data-id="' + esc(id) + '">开始执行</button> ' +
+    '<button class="sm" data-act="flow" data-id="' + esc(id) + '">按流程跑…</button>';
 }
 async function createTask() {
   const sel = $('taskProj').value;
@@ -982,6 +991,11 @@ document.addEventListener('click', async (e) => {
       switch (btn.dataset.act) {
         case 'run': runJob(id, 'auto'); break;
         case 'review': runJob(id, 'review'); break;
+        case 'flow': {
+          const f = window.prompt('流程名（内置 auto / full / implement / review / judge，或配置里的名字、或 implement,review 这样逗号分隔）', 'auto');
+          if (f && f.trim()) runJob(id, 'auto', f.trim());
+          break;
+        }
         case 'decide': openDecide(id); break;
         case 'view': await openJob(id); drawerTab = 'decision'; renderDrawer(); break;
         case 'archive': await archive(id); break;

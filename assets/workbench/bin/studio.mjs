@@ -75,7 +75,11 @@ const KEY_ENV = /^[A-Z_][A-Z0-9_]*$/.test(String(CONFIG.apiKeyEnv || ''))
   ? String(CONFIG.apiKeyEnv) : 'DEEPSEEK_API_KEY';
 const API_KEY = process.env[KEY_ENV] || userEnv(KEY_ENV);
 const PLACEHOLDER = '(一句话:做完之后,什么会变好)';
-let running = null;
+const ROLES = { planner: 'claude', implementer: 'dsh', reviewer: 'codex', judge: 'claude',
+  ...(CONFIG.roles && typeof CONFIG.roles === 'object' ? CONFIG.roles : {}) };
+const agentLabel = (a) => ({ claude: 'Claude', codex: 'Codex', dsh: 'DSH' }[a] || a);
+// 每个任务单独一条"正在跑"的记录:不同任务可以同时执行,同一任务不能重复跑
+const runningJobs = new Set();
 
 /**
  * 杀掉整棵进程树:hub.mjs 还会派生 DSH / Codex,只杀直接子进程会留下孙进程。
@@ -237,6 +241,15 @@ function validReport(file) {
   } catch { return false; }
 }
 
+/** 判定只认行首的「判定: PASS/FAIL」,正文里出现 PASS/FAIL 不算 */
+function parseVerdict(text) {
+  for (const line of String(text || '').split(/\r?\n/)) {
+    const m = line.match(/^\s*(?:#{1,6}\s*)?(?:\*\*)?\s*判定\s*[:：]\s*(?:\*\*)?\s*(PASS|FAIL)\b/i);
+    if (m) return m[1].toUpperCase();
+  }
+  return null;
+}
+
 function jobList() {
   if (!fs.existsSync(JOBS_DIR)) return [];
   return fs.readdirSync(JOBS_DIR)
@@ -248,7 +261,7 @@ function jobList() {
       // 列表里直接显示审查结论,免得点进去才知道 PASS 还是 FAIL
       try {
         const text = fs.readFileSync(path.join(JOBS_DIR, d, '20-review.md'), 'utf8');
-        st.verdict = /判定[:：]\s*PASS/.test(text) ? 'PASS' : /判定[:：]\s*FAIL/.test(text) ? 'FAIL' : null;
+        st.verdict = parseVerdict(text);
       } catch { st.verdict = null; }
       return st;
     })
@@ -388,7 +401,7 @@ function create(body) {
 }
 
 /** 把子进程输出按行推给浏览器 */
-function streamChild(args, send, tag) {
+function streamChild(args, send, tag, timeoutMs = 15 * 60 * 1000) {
   return new Promise((resolve) => {
     // stdin 必须显式 ignore:codex 发现 stdin 是管道时会一直等输入
     const child = spawn(process.execPath, [HUB, ...args], {
@@ -418,7 +431,7 @@ function streamChild(args, send, tag) {
       send({ phase: 'log', step: tag, line: ok
         ? '[studio] 子进程超时(15 分钟),已终止整棵进程树'
         : '[studio] 子进程超时(15 分钟),taskkill 失败,已尝试回退 child.kill()(见控制台日志)' });
-    }, 15 * 60 * 1000);
+    }, timeoutMs);
     const finish = (code) => {
       clearTimeout(killer);
       resolve(code);
@@ -453,11 +466,8 @@ function runJob(res, jobId, mode = 'auto') {
   if (!/^[A-Za-z0-9._-]+$/.test(jobId) || !fs.existsSync(path.join(dir, 'status.json'))) {
     send({ phase: 'error', message: '找不到这个任务' }); return done();
   }
-  if (running) {
-    send({ phase: 'error', message: `已经有一个任务在跑了(${running}),等它结束` }); return done();
-  }
-  if (!API_KEY) {
-    send({ phase: 'error', message: `没有 ${KEY_ENV},先在环境变量里设置` }); return done();
+  if (runningJobs.has(jobId)) {
+    send({ phase: 'error', message: `这个任务正在执行(${jobId}),等它结束` }); return done();
   }
   const specPath = path.join(dir, '00-spec.md');
   if (!fs.existsSync(specPath) || fs.readFileSync(specPath, 'utf8').includes(PLACEHOLDER)) {
@@ -477,7 +487,7 @@ function runJob(res, jobId, mode = 'auto') {
     }
   }
 
-  running = jobId;
+  runningJobs.add(jobId);
   res.on('close', () => {
     if (finished) return;
     clientGone = true;
@@ -505,7 +515,7 @@ function runJob(res, jobId, mode = 'auto') {
       } else if (delivered) {
         send({ phase: 'step', step: 'skip', message: '已有交付物,跳过 DSH,直接审查' });
       } else {
-        send({ phase: 'step', step: 'dsh', message: 'DSH 开始实现(通常 1~3 分钟)' });
+        send({ phase: 'step', step: 'dsh', message: `${agentLabel(ROLES.implementer)} 开始实现(通常 1~3 分钟)` });
         const c1 = await streamChild(['dsh', jobId], send, 'dsh');
         if (!validReport(implPath)) {
           if (fs.existsSync(implPath)) {
@@ -530,7 +540,7 @@ function runJob(res, jobId, mode = 'auto') {
       try {
         const cur = JSON.parse(fs.readFileSync(path.join(dir, 'status.json'), 'utf8'));
         if (cur.state === 'draft' || cur.state === 'ready' || cur.state === 'revise') {
-          const r = runHub(['set', jobId, 'impl', '--owner', 'codex']);
+        const r = runHub(['set', jobId, 'impl', '--owner', ROLES.reviewer]);
           send({ phase: 'log', step: 'dsh', line: r.status === 0
             ? `[studio] 状态已补记为 impl(原 ${cur.state})`
             : `[studio] 状态补记失败:${(r.stderr || '').trim()}` });
@@ -546,7 +556,7 @@ function runJob(res, jobId, mode = 'auto') {
       let beforeReview = null;
       try { beforeReview = JSON.parse(fs.readFileSync(path.join(dir, 'status.json'), 'utf8')); } catch { /* 忽略 */ }
 
-      send({ phase: 'step', step: 'review', message: 'Codex 开始审查' });
+      send({ phase: 'step', step: 'review', message: `${agentLabel(ROLES.reviewer)} 开始审查` });
       const c2 = await streamChild(['review', jobId], send, 'review');
       if (!validReport(reviewPath)) {
         let cur = null;
@@ -568,19 +578,80 @@ function runJob(res, jobId, mode = 'auto') {
       }
 
       const report = fs.readFileSync(reviewPath, 'utf8');
-      const pass = /判定[:：]\s*PASS/.test(report);
-      send({ phase: 'done', jobId, verdict: pass ? 'PASS' : 'FAIL' });
+      const verdict = parseVerdict(report);
+      send({ phase: 'done', jobId, verdict: verdict || 'UNKNOWN' });
     } catch (err) {
       send({ phase: 'error', message: err.message });
     } finally {
       finished = true;
-      running = null;
+      runningJobs.delete(jobId);
       done();
     }
   })();
 }
 
-/** 把裁决权交给 Claude,并真正调起 headless Claude 裁决;结果通过 SSE 推给界面 */
+/** 跑任意流程名(workbench.config.json 里的 workflows,或逗号分隔的阶段列表),结果通过 SSE 推给界面 */
+function runFlowJob(res, jobId, flowName) {
+  res.writeHead(200, {
+    'content-type': 'text/event-stream; charset=utf-8',
+    'cache-control': 'no-cache',
+    connection: 'keep-alive',
+  });
+  let clientGone = false;
+  let finished = false;
+  const send = (o) => {
+    if (clientGone || finished) return;
+    try { res.write(`data: ${JSON.stringify(o)}\n\n`); } catch { clientGone = true; }
+  };
+  const done = () => {
+    if (clientGone) return;
+    try { res.end(); } catch { /* 已断开 */ }
+  };
+  const dir = path.join(JOBS_DIR, jobId);
+  if (!/^[A-Za-z0-9._-]+$/.test(jobId) || !fs.existsSync(path.join(dir, 'status.json'))) {
+    send({ phase: 'error', message: '找不到这个任务' }); return done();
+  }
+  if (!/^[a-zA-Z0-9_,-]+$/.test(flowName)) {
+    send({ phase: 'error', message: '流程名不合法' }); return done();
+  }
+  if (runningJobs.has(jobId)) {
+    send({ phase: 'error', message: `这个任务正在执行(${jobId}),等它结束` }); return done();
+  }
+  runningJobs.add(jobId);
+  res.on('close', () => {
+    if (finished) return;
+    clientGone = true;
+    console.log(`[studio] 客户端已断开:${jobId},流程继续在后台跑,完成后状态会写回磁盘`);
+  });
+  (async () => {
+    try {
+      send({ phase: 'step', step: 'run', message: `流程 ${flowName} 开始` });
+      // 一条流程里可能串好几个 agent,给足 45 分钟;单阶段超时由 hub 自己控制
+      const code = await streamChild(['run', jobId, '--flow', flowName], send, 'run', 45 * 60 * 1000);
+      let st = {};
+      try { st = JSON.parse(fs.readFileSync(path.join(dir, 'status.json'), 'utf8')); } catch { /* 忽略 */ }
+      let verdict = null;
+      try { verdict = parseVerdict(fs.readFileSync(path.join(dir, '20-review.md'), 'utf8')); } catch { /* 忽略 */ }
+      if (code !== 0) {
+        send({ phase: 'error', message: `流程 ${flowName} 退出码 ${code},看上面的日志(当前状态 ${st.state || '?'})` });
+        return;
+      }
+      if (st.state === 'accepted' || st.state === 'revise' || st.state === 'rejected') {
+        send({ phase: 'done', jobId, decision: st.state, state: st.state, verdict, note: `流程 ${flowName} 完成` });
+      } else {
+        send({ phase: 'done', jobId, state: st.state || null, verdict, note: `流程 ${flowName} 完成` });
+      }
+    } catch (err) {
+      send({ phase: 'error', message: err.message });
+    } finally {
+      finished = true;
+      runningJobs.delete(jobId);
+      done();
+    }
+  })();
+}
+
+/** 把裁决权交给裁决方(roles.judge),并真正调起它裁决;结果通过 SSE 推给界面 */
 function runJudge(res, jobId) {
   res.writeHead(200, {
     'content-type': 'text/event-stream; charset=utf-8',
@@ -603,15 +674,15 @@ function runJudge(res, jobId) {
   if (!/^[A-Za-z0-9._-]+$/.test(jobId) || !fs.existsSync(path.join(dir, 'status.json'))) {
     send({ phase: 'error', message: '找不到这个任务' }); return done();
   }
-  if (running) {
-    send({ phase: 'error', message: `已经有一个任务在跑了(${running}),等它结束` }); return done();
+  if (runningJobs.has(jobId)) {
+    send({ phase: 'error', message: `这个任务正在执行(${jobId}),等它结束` }); return done();
   }
   let st;
   try { st = JSON.parse(fs.readFileSync(path.join(dir, 'status.json'), 'utf8')); } catch {
     send({ phase: 'error', message: 'status.json 读取失败,无法裁决' }); return done();
   }
   if (st.state !== 'reviewed') {
-    send({ phase: 'error', message: `只有「待裁决」状态才能交给 Claude,当前是 ${st.state}` }); return done();
+    send({ phase: 'error', message: `只有「待裁决」状态才能交给裁决方,当前是 ${st.state}` }); return done();
   }
   for (const f of ['00-spec.md', '10-impl.md', '20-review.md']) {
     if (!validReport(path.join(dir, f))) {
@@ -619,7 +690,7 @@ function runJudge(res, jobId) {
     }
   }
 
-  running = jobId;
+  runningJobs.add(jobId);
   res.on('close', () => {
     if (finished) return;
     clientGone = true;
@@ -628,26 +699,26 @@ function runJudge(res, jobId) {
 
   (async () => {
     try {
-      send({ phase: 'step', step: 'delegate', message: '已把裁决权交给 Claude' });
+      send({ phase: 'step', step: 'delegate', message: `已把裁决权交给 ${agentLabel(ROLES.judge)}` });
       const d = runHub(['delegate', jobId]);
       if (d.status !== 0) throw new Error((d.stderr || '').trim() || '标记委托失败');
 
-      send({ phase: 'step', step: 'judge', message: 'Claude 正在裁决(通常 30~90 秒)' });
+      send({ phase: 'step', step: 'judge', message: `${agentLabel(ROLES.judge)} 正在裁决(通常 30~90 秒)` });
       const code = await streamChild(['judge', jobId], send, 'claude');
       if (code !== 0) {
-        send({ phase: 'error', message: `Claude 退出码 ${code},裁决未完成;任务仍是「待 Claude 裁决」,可在聊天里让我接手` });
+        send({ phase: 'error', message: `${agentLabel(ROLES.judge)} 退出码 ${code},裁决未完成;任务仍是「待裁决」,可以手动 decide 或换配置重试` });
         return;
       }
 
       let after = {};
       try { after = JSON.parse(fs.readFileSync(path.join(dir, 'status.json'), 'utf8')); } catch { /* 忽略 */ }
       const label = { accepted: '接受', revise: '打回重修', rejected: '放弃' }[after.state] || after.state;
-      send({ phase: 'done', jobId, decision: after.state, verdict: null, note: `Claude 裁决:${label}` });
+      send({ phase: 'done', jobId, decision: after.state, verdict: null, note: `裁决:${label}` });
     } catch (err) {
       send({ phase: 'error', message: err.message });
     } finally {
       finished = true;
-      running = null;
+      runningJobs.delete(jobId);
       done();
     }
   })();
@@ -714,6 +785,9 @@ async function handler(req, res) {
     }
     if (url.pathname === '/api/run' && req.method === 'POST') {
       const body = await readBody(req);
+      if (typeof body.flow === 'string' && body.flow) {
+        return runFlowJob(res, String(body.jobId || ''), body.flow);
+      }
       const mode = ['auto', 'dsh', 'review'].includes(body.mode) ? body.mode : 'auto';
       return runJob(res, String(body.jobId || ''), mode);
     }
@@ -737,7 +811,7 @@ async function handler(req, res) {
       const body = await readBody(req);
       const id = String(body.jobId || '');
       if (!/^[A-Za-z0-9._-]+$/.test(id)) throw new Error('任务 id 不合法');
-      if (running === id) throw new Error('这个任务正在执行,先等它结束');
+      if (runningJobs.has(id)) throw new Error('这个任务正在执行,先等它结束');
       const from = path.join(JOBS_DIR, id);
       if (!fs.existsSync(from)) throw new Error('找不到这个任务');
       const trash = path.join(JOBS_DIR, '_archive');
@@ -760,8 +834,7 @@ async function handler(req, res) {
       let verdict = 'UNKNOWN';
       try {
         const text = fs.readFileSync(path.join(JOBS_DIR, id, '20-review.md'), 'utf8');
-        if (/判定[:：]\s*PASS/.test(text)) verdict = 'PASS';
-        else if (/判定[:：]\s*FAIL/.test(text)) verdict = 'FAIL';
+        verdict = parseVerdict(text) || 'UNKNOWN';
       } catch { /* 没有审查报告 */ }
       if (action === 'accept' && verdict === 'FAIL' && !reason) {
         return json(res, 200, { ok: false, needReason: true, verdict, error: '审查结论是 FAIL,接受需要写明理由' });
@@ -808,7 +881,7 @@ server.listen(0, '127.0.0.1', () => {
   console.log(`  界面地址: ${url}`);
   console.log('  关掉这个窗口就停止服务。');
   if (!API_KEY) {
-    console.log(`  ⚠ 没有 ${KEY_ENV}:可以创建任务,但无法一键执行(先在环境变量里设置后重启)`);
+    console.log(`  ⚠ 没有 ${KEY_ENV}:可以创建任务;使用 dsh 执行器时不可用(先在环境变量里设置后重启)`);
   }
   console.log('');
   if (!process.env.HUB_NO_BROWSER) {

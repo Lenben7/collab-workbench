@@ -67,6 +67,29 @@ DSH 的 CLI 入口默认在它的安装目录里,没进 PATH 时 hub 脚本会�
 优先级:**环境变量 > workbench.config.json > 代码默认值**。
 这个文件只放路径和变量名,**不要放密钥**。
 
+还有几项可选(不写就是默认行为,v0.2 起支持):
+
+```json
+{
+  "roles": {
+    "planner": "claude",
+    "implementer": "dsh",
+    "reviewer": "codex",
+    "judge": "claude"
+  },
+  "workflows": {
+    "auto": ["implement", "review"],
+    "full": ["implement", "review", "judge"],
+    "quick": ["implement"]
+  },
+  "timeoutMs": 900000
+}
+```
+
+- `roles` 把角色换给别的执行器(角色固定:planner / implementer / reviewer / judge;执行器:claude / dsh / codex)
+- `workflows` 自定义具名流程(阶段固定:design / implement / review / judge,可以任意组合)
+- 换角色和跑自定义流程的命令见下面「常用命令」
+
 ### 3. 让 Codex 审查
 ```bash
 node C:\AI_Project\collab\bin\hub.mjs review <id>
@@ -88,6 +111,7 @@ node C:\AI_Project\collab\bin\hub.mjs review <id>
    验收标准、明确不做的事、待确认
 4. 点「创建」——它替你跑完 `init` + `new --project`,并把上面填的六项规格写进 `00-spec.md`
 5. 点「一键执行」——DSH 实现、Codex 审查,日志实时滚动,最后给出 PASS / FAIL
+   (想跑别的流程就点旁边的「按流程跑…」,输入流程名,比如 `full` 或 `implement,review`)
 
 审查结束后,任务列表会标出「审查 PASS / FAIL」。点「裁决」打开弹窗,先选**谁来裁决**:
 
@@ -166,10 +190,16 @@ node bin/hub.mjs prompt <id> codex        # 给 Codex 的提示词
 node bin/hub.mjs dsh <id>                 # 自动调 DSH 实现(headless)
 node bin/hub.mjs review <id>              # 自动调 Codex 审查
 node bin/hub.mjs judge <id>               # 自动调 Claude 裁决(写 90-decision.md)
-node bin/hub.mjs set <id> ready --owner dsh
+node bin/hub.mjs run <id> --flow auto     # 按流程跑(auto=implement→review,full=再接 judge)
+node bin/hub.mjs run <id> --flow quick    # 跑配置里自定义的流程;也可以用 implement,review 临时指定
+node bin/hub.mjs history <id>             # 看每个阶段结束时的历史快照
+node bin/hub.mjs set <id> ready --owner dsh [--force]
 ```
 
 也可以直接 `bin\hub.cmd list`(双击或 CMD 里用)。
+
+> 注:现在 `dsh / review / judge` 是三个阶段的快捷名,实际调哪个执行器由 `roles` 配置决定
+> (默认还是 DSH 实现、Codex 审查、Claude 裁决)。`prompt` 也认 `implementer / reviewer / judge / planner`。
 
 ## 状态怎么读
 
@@ -180,6 +210,14 @@ draft → ready → impl → review → reviewed → accepted
 ```
 
 `list` 里看「负责人」那一列就知道该把提示词发给谁。
+
+流程(`run`)、文件锁与历史快照(v0.2):
+
+- 阶段固定四个:`design`(写/补全 `00-spec.md`)、`implement`、`review`、`judge`;流程是它们的任意组合
+- 内置流程 `auto = implement→review`,`full = implement→review→judge`;可在 `workflows` 里自定义
+- 每次成功阶段结束,当时的全部文档 + `status.json` 会快照到 `jobs/<id>/history/<时间>-<阶段>/`
+- 同一个任务有 `.lock` 文件锁,不能并发跑;不同任务可以同时跑
+- 手动 `hub set` 默认校验状态流转,确实要跳步加 `--force`
 
 ## 换设备 / 备份
 
