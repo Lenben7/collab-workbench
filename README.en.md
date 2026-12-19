@@ -162,11 +162,12 @@ access token:
 - **One-click run**: DSH implements → Codex reviews; logs stream live and the result shows PASS / FAIL
 - **Run a flow**: pick a named flow (built-in `design` / `auto` / `full` / `implement` / `review` / `judge`, or
   any custom flow in the config), or type a comma-separated stage list
-- **Roles & flows**: the toolbar **角色与流程** dialog edits which agent (claude / dsh / codex) fills each
+- **Roles & flows**: the toolbar **Roles & flows** dialog edits which agent (claude / dsh / codex) fills each
   role and the named workflows; saving writes `workbench.config.json` and takes effect on the next run
 - **Decision**: decide manually or hand it to the configured judge (default: headless Claude); the rationale is written to `90-decision.md`
-- **Job drawer**: browse spec / impl / review / decision files, plus a **历史** tab to inspect every
+- **Job drawer**: browse spec / impl / review / decision files, plus a **History** tab to inspect every
   per-stage snapshot (`jobs/<id>/history/...`) and copy it
+- **Bilingual UI**: a `中文 / EN` switch sits at the top-right; the choice is remembered, or append `&lang=en` (or `zh`, after `?t=...`) to the URL to force a language for that visit. Interface chrome, state labels, buttons, dialogs, toasts and known server progress messages switch; job titles, documents, logs and AI output stay in their original language
 - **Archive**: moves the job to `jobs/_archive`; nothing is deleted
 
 Refreshing or closing the browser page **does not interrupt a running job**: the server keeps

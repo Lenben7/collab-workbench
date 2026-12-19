@@ -118,6 +118,16 @@
     box-shadow: 0 0 8px var(--green); flex: none;
     animation: blink 1.6s steps(1) infinite;
   }
+  .bar-right { display: flex; align-items: center; gap: 14px; min-width: 0; }
+  .lang-switch { display: inline-flex; flex: none; border: 1px solid var(--border); border-radius: var(--r-btn); overflow: hidden; background: rgba(0, 255, 255, .03); }
+  .lang-switch button {
+    padding: 5px 9px; border: 0; border-right: 1px solid var(--border); border-radius: 0;
+    background: transparent; color: var(--slate); font-size: 10px; letter-spacing: .08em;
+    box-shadow: none; text-shadow: none; transform: none;
+  }
+  .lang-switch button:last-child { border-right: 0; }
+  .lang-switch button:hover { background: rgba(0, 255, 255, .08); color: var(--cyan); box-shadow: none; }
+  .lang-switch button.on { background: rgba(0, 255, 255, .15); color: var(--cyan); text-shadow: var(--glow-text); box-shadow: inset 0 0 10px rgba(0, 255, 255, .12); }
 
   /* 工具栏 */
   .toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 24px; flex-wrap: wrap; }
@@ -390,6 +400,10 @@
   @media (prefers-reduced-motion: reduce) { * { animation-duration: .001ms !important; transition-duration: .001ms !important; } }
   @media (max-width: 640px) {
     .app { padding: 0 16px 64px; }
+    .bar { gap: 12px; }
+    .brand { font-size: 14px; gap: 8px; letter-spacing: .06em; }
+    .brand i { width: 28px; height: 28px; font-size: 12px; }
+    .lang-switch button { padding: 5px 7px; }
     .task { align-items: flex-start; flex-direction: column; }
     .task-actions { width: 100%; }
     .path { display: none; }
@@ -399,39 +413,45 @@
 <body>
 <div class="app">
   <header class="bar">
-    <div class="brand"><i>◆</i> 协作工作台 <span class="muted" style="font-size:10px;letter-spacing:.08em">v0.2</span></div>
-    <div class="path"><span class="dot"></span><code id="rootpath">连接中…</code></div>
+    <div class="brand"><i>◆</i> <span data-i18n="协作工作台">协作工作台</span> <span class="muted" style="font-size:10px;letter-spacing:.08em">v0.2</span></div>
+    <div class="bar-right">
+      <div class="path"><span class="dot"></span><code id="rootpath">连接中…</code></div>
+      <div class="lang-switch" id="langSwitch" role="group" aria-label="界面语言 / Interface language">
+        <button type="button" data-lang="zh">中文</button>
+        <button type="button" data-lang="en">EN</button>
+      </div>
+    </div>
   </header>
 
   <div class="toolbar">
-    <button class="primary" id="btnNewWs">新建工作区</button>
-    <button id="btnNewTask">追加任务</button>
-    <button class="ghost" id="btnSettings">角色与流程</button>
+    <button class="primary" id="btnNewWs" data-i18n="新建工作区">新建工作区</button>
+    <button id="btnNewTask" data-i18n="追加任务">追加任务</button>
+    <button class="ghost" id="btnSettings" data-i18n="角色与流程">角色与流程</button>
     <span class="spacer"></span>
     <div class="chips" id="chips">
-      <button class="chip on" data-filter="all">全部</button>
-      <button class="chip" data-filter="active">进行中</button>
-      <button class="chip" data-filter="reviewed">待裁决</button>
-      <button class="chip" data-filter="done">已结束</button>
+      <button class="chip on" data-filter="all" data-i18n="全部">全部</button>
+      <button class="chip" data-filter="active" data-i18n="进行中">进行中</button>
+      <button class="chip" data-filter="reviewed" data-i18n="待裁决">待裁决</button>
+      <button class="chip" data-filter="done" data-i18n="已结束">已结束</button>
     </div>
   </div>
 
   <section class="panel hidden" id="runpanel">
     <div class="panel-head">
-      <h3>执行 <span class="muted" id="runJob"></span></h3>
+      <h3><span data-i18n="执行">执行</span> <span class="muted" id="runJob"></span></h3>
       <div style="display:flex;gap:8px;align-items:center">
-        <button class="sm" id="btnFlowRun">按流程跑…</button>
-        <button class="sm ghost" id="btnRunClose">关闭</button>
+        <button class="sm" id="btnFlowRun" data-i18n="按流程跑…">按流程跑…</button>
+        <button class="sm ghost" id="btnRunClose" data-i18n="关闭">关闭</button>
       </div>
     </div>
     <div class="steps" id="steps"></div>
     <div id="runActions" style="display:flex;gap:8px;margin-bottom:12px"></div>
     <pre class="log" id="log"></pre>
     <div class="log-tools">
-      <label class="check" style="margin:0"><input type="checkbox" id="autoscroll" checked> 自动滚动</label>
+      <label class="check" style="margin:0"><input type="checkbox" id="autoscroll" checked> <span data-i18n="自动滚动">自动滚动</span></label>
       <span class="spacer"></span>
-      <button class="sm ghost" id="btnClearLog">清空</button>
-      <button class="sm ghost" id="btnCopyLog">复制</button>
+      <button class="sm ghost" id="btnClearLog" data-i18n="清空">清空</button>
+      <button class="sm ghost" id="btnCopyLog" data-i18n="复制">复制</button>
     </div>
   </section>
 
@@ -442,29 +462,29 @@
 <div class="modal hidden" id="dlgWs">
   <div class="modal-mask" data-close="dlgWs"></div>
   <div class="dialog">
-    <h3>新建工作区</h3>
-    <p class="sub">目录不存在会自动创建;已有的 AGENTS.md / CLAUDE.md 只追加说明,不覆盖。</p>
+    <h3 data-i18n="新建工作区">新建工作区</h3>
+    <p class="sub" data-i18n="目录不存在会自动创建;已有的 AGENTS.md / CLAUDE.md 只追加说明,不覆盖。">目录不存在会自动创建;已有的 AGENTS.md / CLAUDE.md 只追加说明,不覆盖。</p>
     <div class="field">
-      <label>工作区目录</label>
+      <label data-i18n="工作区目录">工作区目录</label>
       <div class="row">
-        <input type="text" id="wsDir" placeholder="D:\我的项目">
-        <button id="btnBrowse">浏览…</button>
+        <input type="text" id="wsDir" data-i18n-ph="wsDir" placeholder="D:\我的项目">
+        <button id="btnBrowse" data-i18n="浏览…">浏览…</button>
       </div>
     </div>
-    <label class="check"><input type="checkbox" id="wsMakeTask"> 顺便创建第一个任务</label>
+    <label class="check"><input type="checkbox" id="wsMakeTask"> <span data-i18n="顺便创建第一个任务">顺便创建第一个任务</span></label>
     <div id="wsTaskBox" class="hidden">
-      <div class="field"><label>任务名(小写字母、数字、短横线)</label><input type="text" id="wsSlug" placeholder="feat-login"></div>
-      <div class="field"><label>任务标题</label><input type="text" id="wsTitle" placeholder="给登录页加验证码"></div>
-      <div class="field"><label>目标</label><input type="text" id="wsGoal" placeholder="登录页加四位数字验证码"></div>
-      <div class="field"><label>背景与约束(一行一条)</label><textarea id="wsBackground" placeholder="已有登录接口,不能改后端&#10;移动端优先"></textarea></div>
-      <div class="field"><label>交付物绝对路径(一行一条)</label><textarea id="wsDeliverables" placeholder="C:\项目\src\login.js&#10;C:\项目\tests\login.test.js"></textarea></div>
-      <div class="field"><label>验收标准(一行一条)</label><textarea id="wsCriteria" placeholder="错误时提示「验证码错误」&#10;连错三次锁定 60 秒"></textarea></div>
-      <div class="field"><label>明确不做的事(一行一条)</label><textarea id="wsOutOfScope" placeholder="不接短信验证码&#10;不改数据库结构"></textarea></div>
-      <div class="field"><label>待确认(一行一条)</label><textarea id="wsToConfirm" placeholder="验证码有效期默认多久?"></textarea></div>
+      <div class="field"><label data-i18n="任务名(小写字母、数字、短横线)">任务名(小写字母、数字、短横线)</label><input type="text" id="wsSlug" data-i18n-ph="wsSlug" placeholder="feat-login"></div>
+      <div class="field"><label data-i18n="任务标题">任务标题</label><input type="text" id="wsTitle" data-i18n-ph="wsTitle" placeholder="给登录页加验证码"></div>
+      <div class="field"><label data-i18n="目标">目标</label><input type="text" id="wsGoal" data-i18n-ph="wsGoal" placeholder="登录页加四位数字验证码"></div>
+      <div class="field"><label data-i18n="背景与约束(一行一条)">背景与约束(一行一条)</label><textarea id="wsBackground" data-i18n-ph="wsBackground" placeholder="已有登录接口,不能改后端&#10;移动端优先"></textarea></div>
+      <div class="field"><label data-i18n="交付物绝对路径(一行一条)">交付物绝对路径(一行一条)</label><textarea id="wsDeliverables" data-i18n-ph="wsDeliverables" placeholder="C:\项目\src\login.js&#10;C:\项目\tests\login.test.js"></textarea></div>
+      <div class="field"><label data-i18n="验收标准(一行一条)">验收标准(一行一条)</label><textarea id="wsCriteria" data-i18n-ph="wsCriteria" placeholder="错误时提示「验证码错误」&#10;连错三次锁定 60 秒"></textarea></div>
+      <div class="field"><label data-i18n="明确不做的事(一行一条)">明确不做的事(一行一条)</label><textarea id="wsOutOfScope" data-i18n-ph="wsOutOfScope" placeholder="不接短信验证码&#10;不改数据库结构"></textarea></div>
+      <div class="field"><label data-i18n="待确认(一行一条)">待确认(一行一条)</label><textarea id="wsToConfirm" data-i18n-ph="wsToConfirm" placeholder="验证码有效期默认多久?"></textarea></div>
     </div>
     <div class="foot">
-      <button class="ghost" data-close="dlgWs">取消</button>
-      <button class="primary" id="btnCreateWs">创建</button>
+      <button class="ghost" data-close="dlgWs" data-i18n="取消">取消</button>
+      <button class="primary" id="btnCreateWs" data-i18n="创建">创建</button>
     </div>
   </div>
 </div>
@@ -473,24 +493,24 @@
 <div class="modal hidden" id="dlgTask">
   <div class="modal-mask" data-close="dlgTask"></div>
   <div class="dialog">
-    <h3>追加任务</h3>
-    <p class="sub">任务挂在已有工作区下面,产物写进那个目录。</p>
+    <h3 data-i18n="追加任务">追加任务</h3>
+    <p class="sub" data-i18n="任务挂在已有工作区下面,产物写进那个目录。">任务挂在已有工作区下面,产物写进那个目录。</p>
     <div class="field">
-      <label>工作区</label>
+      <label data-i18n="工作区">工作区</label>
       <select id="taskProj"></select>
-      <input type="text" id="taskProjOther" class="hidden" style="margin-top:8px" placeholder="或手填目录路径">
+      <input type="text" id="taskProjOther" class="hidden" style="margin-top:8px" data-i18n-ph="taskProjOther" placeholder="或手填目录路径">
     </div>
-    <div class="field"><label>任务名(小写字母、数字、短横线)</label><input type="text" id="taskSlug" placeholder="feat-y"></div>
-    <div class="field"><label>任务标题</label><input type="text" id="taskTitle" placeholder="给列表加分页"></div>
-    <div class="field"><label>目标</label><input type="text" id="taskGoal" placeholder="超过 20 条时分页"></div>
-    <div class="field"><label>背景与约束(一行一条)</label><textarea id="taskBackground" placeholder="列表数据来自现成接口&#10;不能改后端分页协议"></textarea></div>
-    <div class="field"><label>交付物绝对路径(一行一条)</label><textarea id="taskDeliverables" placeholder="C:\项目\src\list.js&#10;C:\项目\tests\list.test.js"></textarea></div>
-    <div class="field"><label>验收标准(一行一条)</label><textarea id="taskCriteria" placeholder="超过 20 条显示分页&#10;翻页后数据正确"></textarea></div>
-    <div class="field"><label>明确不做的事(一行一条)</label><textarea id="taskOutOfScope" placeholder="不做无限滚动&#10;不改接口返回结构"></textarea></div>
-    <div class="field"><label>待确认(一行一条)</label><textarea id="taskToConfirm" placeholder="每页默认 20 条可以吗?"></textarea></div>
+    <div class="field"><label data-i18n="任务名(小写字母、数字、短横线)">任务名(小写字母、数字、短横线)</label><input type="text" id="taskSlug" data-i18n-ph="taskSlug" placeholder="feat-y"></div>
+    <div class="field"><label data-i18n="任务标题">任务标题</label><input type="text" id="taskTitle" data-i18n-ph="taskTitle" placeholder="给列表加分页"></div>
+    <div class="field"><label data-i18n="目标">目标</label><input type="text" id="taskGoal" data-i18n-ph="taskGoal" placeholder="超过 20 条时分页"></div>
+    <div class="field"><label data-i18n="背景与约束(一行一条)">背景与约束(一行一条)</label><textarea id="taskBackground" data-i18n-ph="taskBackground" placeholder="列表数据来自现成接口&#10;不能改后端分页协议"></textarea></div>
+    <div class="field"><label data-i18n="交付物绝对路径(一行一条)">交付物绝对路径(一行一条)</label><textarea id="taskDeliverables" data-i18n-ph="taskDeliverables" placeholder="C:\项目\src\list.js&#10;C:\项目\tests\list.test.js"></textarea></div>
+    <div class="field"><label data-i18n="验收标准(一行一条)">验收标准(一行一条)</label><textarea id="taskCriteria" data-i18n-ph="taskCriteria" placeholder="超过 20 条显示分页&#10;翻页后数据正确"></textarea></div>
+    <div class="field"><label data-i18n="明确不做的事(一行一条)">明确不做的事(一行一条)</label><textarea id="taskOutOfScope" data-i18n-ph="taskOutOfScope" placeholder="不做无限滚动&#10;不改接口返回结构"></textarea></div>
+    <div class="field"><label data-i18n="待确认(一行一条)">待确认(一行一条)</label><textarea id="taskToConfirm" data-i18n-ph="taskToConfirm" placeholder="每页默认 20 条可以吗?"></textarea></div>
     <div class="foot">
-      <button class="ghost" data-close="dlgTask">取消</button>
-      <button class="primary" id="btnCreateTask">创建任务</button>
+      <button class="ghost" data-close="dlgTask" data-i18n="取消">取消</button>
+      <button class="primary" id="btnCreateTask" data-i18n="创建任务">创建任务</button>
     </div>
   </div>
 </div>
@@ -499,25 +519,25 @@
 <div class="modal hidden" id="dlgDecide">
   <div class="modal-mask" data-close="dlgDecide"></div>
   <div class="dialog">
-    <h3>裁决</h3>
+    <h3 data-i18n="裁决">裁决</h3>
     <p class="sub" id="decideSub">由你决定接受还是退回,理由会写进 90-decision.md。</p>
     <div class="verdict unknown" id="decideVerdict">—</div>
     <div class="field">
-      <label>谁来裁决</label>
+      <label data-i18n="谁来裁决">谁来裁决</label>
       <select id="decideBy">
-        <option value="human">我自己裁决</option>
-        <option value="claude">交给裁决方自动裁决（roles.judge）</option>
+        <option value="human" data-i18n="我自己裁决">我自己裁决</option>
+        <option value="claude" data-i18n="交给裁决方自动裁决（roles.judge）">交给裁决方自动裁决（roles.judge）</option>
       </select>
       <div class="hint" id="decideByHint"></div>
     </div>
     <div class="field" id="decideReasonField">
       <label id="decideReasonLabel">裁决理由</label>
-      <textarea id="decideReason" placeholder="写清楚为什么这么判,方便以后回看"></textarea>
+      <textarea id="decideReason" data-i18n-ph="decideReason" placeholder="写清楚为什么这么判,方便以后回看"></textarea>
       <div class="hint" id="decideHint"></div>
     </div>
     <div class="foot">
-      <button class="ghost" data-close="dlgDecide">取消</button>
-      <button id="btnDecideRevise">退回重修</button>
+      <button class="ghost" data-close="dlgDecide" data-i18n="取消">取消</button>
+      <button id="btnDecideRevise" data-i18n="退回重修">退回重修</button>
       <button class="primary" id="btnDecideAccept">接受</button>
     </div>
   </div>
@@ -527,21 +547,21 @@
 <div class="modal hidden" id="dlgFlow">
   <div class="modal-mask" data-close="dlgFlow"></div>
   <div class="dialog">
-    <h3>按流程跑</h3>
+    <h3 data-i18n="按流程跑">按流程跑</h3>
     <p class="sub" id="flowSub">选择一个流程，或在下面临时写阶段组合。</p>
     <div class="field">
-      <label>选择流程</label>
+      <label data-i18n="选择流程">选择流程</label>
       <select id="flowSelect"></select>
       <div class="hint" id="flowHint"></div>
     </div>
     <div class="field">
-      <label>或临时指定阶段（逗号分隔，可留空）</label>
-      <input type="text" id="flowCustom" placeholder="例如 implement,review">
-      <div class="hint">阶段固定为 design / implement / review / judge；填了这里就优先用它。</div>
+      <label data-i18n="或临时指定阶段（逗号分隔，可留空）">或临时指定阶段（逗号分隔，可留空）</label>
+      <input type="text" id="flowCustom" data-i18n-ph="flowCustom" placeholder="例如 implement,review">
+      <div class="hint" data-i18n="阶段固定为 design / implement / review / judge；填了这里就优先用它。">阶段固定为 design / implement / review / judge；填了这里就优先用它。</div>
     </div>
     <div class="foot">
-      <button class="ghost" data-close="dlgFlow">取消</button>
-      <button class="primary" id="btnFlowGo">开始跑</button>
+      <button class="ghost" data-close="dlgFlow" data-i18n="取消">取消</button>
+      <button class="primary" id="btnFlowGo" data-i18n="开始跑">开始跑</button>
     </div>
   </div>
 </div>
@@ -550,24 +570,24 @@
 <div class="modal hidden" id="dlgSettings">
   <div class="modal-mask" data-close="dlgSettings"></div>
   <div class="dialog" style="width:min(640px,100%)">
-    <h3>角色与流程</h3>
-    <p class="sub">写进 workbench.config.json；保存后下一次执行立即生效，其它字段保持不变。</p>
+    <h3 data-i18n="角色与流程">角色与流程</h3>
+    <p class="sub" data-i18n="写进 workbench.config.json；保存后下一次执行立即生效，其它字段保持不变。">写进 workbench.config.json；保存后下一次执行立即生效，其它字段保持不变。</p>
     <div class="settings-grid">
-      <div class="field"><label>设计 planner</label><select id="rolePlanner"><option value="claude">Claude</option><option value="dsh">DSH</option><option value="codex">Codex</option></select></div>
-      <div class="field"><label>实现 implementer</label><select id="roleImplementer"><option value="claude">Claude</option><option value="dsh">DSH</option><option value="codex">Codex</option></select></div>
-      <div class="field"><label>审查 reviewer</label><select id="roleReviewer"><option value="claude">Claude</option><option value="dsh">DSH</option><option value="codex">Codex</option></select></div>
-      <div class="field"><label>裁决 judge</label><select id="roleJudge"><option value="claude">Claude</option><option value="dsh">DSH</option><option value="codex">Codex</option></select></div>
+      <div class="field"><label data-i18n="设计 planner">设计 planner</label><select id="rolePlanner"><option value="claude">Claude</option><option value="dsh">DSH</option><option value="codex">Codex</option></select></div>
+      <div class="field"><label data-i18n="实现 implementer">实现 implementer</label><select id="roleImplementer"><option value="claude">Claude</option><option value="dsh">DSH</option><option value="codex">Codex</option></select></div>
+      <div class="field"><label data-i18n="审查 reviewer">审查 reviewer</label><select id="roleReviewer"><option value="claude">Claude</option><option value="dsh">DSH</option><option value="codex">Codex</option></select></div>
+      <div class="field"><label data-i18n="裁决 judge">裁决 judge</label><select id="roleJudge"><option value="claude">Claude</option><option value="dsh">DSH</option><option value="codex">Codex</option></select></div>
     </div>
     <div class="field">
-      <label>流程（一行一个：名字 = 阶段, 阶段）</label>
+      <label data-i18n="流程（一行一个：名字 = 阶段, 阶段）">流程（一行一个：名字 = 阶段, 阶段）</label>
       <textarea id="settingsFlows" style="min-height:150px" placeholder="quick = implement"></textarea>
-      <div class="hint">阶段只能是 design / implement / review / judge。名字只能用字母、数字、短横线、下划线；内置 auto / full / implement / review / judge 也可在这里覆盖。</div>
+      <div class="hint" data-i18n="阶段只能是 design / implement / review / judge。名字只能用字母、数字、短横线、下划线；内置 auto / full / implement / review / judge 也可在这里覆盖。">阶段只能是 design / implement / review / judge。名字只能用字母、数字、短横线、下划线；内置 auto / full / implement / review / judge 也可在这里覆盖。</div>
     </div>
-    <div class="hint">提示：implementer 建议选 dsh 或 codex（有沙箱）；claude 写模式只有工具白名单，没有路径沙箱。</div>
+    <div class="hint" data-i18n="提示：implementer 建议选 dsh 或 codex（有沙箱）；claude 写模式只有工具白名单，没有路径沙箱。">提示：implementer 建议选 dsh 或 codex（有沙箱）；claude 写模式只有工具白名单，没有路径沙箱。</div>
     <div class="foot">
-      <button class="ghost" data-close="dlgSettings">取消</button>
-      <button id="btnSettingsDefault">填入默认</button>
-      <button class="primary" id="btnSettingsSave">保存</button>
+      <button class="ghost" data-close="dlgSettings" data-i18n="取消">取消</button>
+      <button id="btnSettingsDefault" data-i18n="填入默认">填入默认</button>
+      <button class="primary" id="btnSettingsSave" data-i18n="保存">保存</button>
     </div>
   </div>
 </div>
@@ -579,7 +599,7 @@
     <h3 id="confirmTitle">确认</h3>
     <p class="sub" id="confirmText"></p>
     <div class="foot">
-      <button class="ghost" data-close="dlgConfirm">取消</button>
+      <button class="ghost" data-close="dlgConfirm" data-i18n="取消">取消</button>
       <button class="primary" id="btnConfirmOk">确定</button>
     </div>
   </div>
@@ -591,13 +611,13 @@
   <aside class="drawer-panel">
     <div class="drawer-head">
       <h3 id="drawerTitle">任务详情</h3>
-      <button class="ghost sm" id="btnDrawerClose">关闭</button>
+      <button class="ghost sm" id="btnDrawerClose" data-i18n="关闭">关闭</button>
     </div>
     <div class="tabs" id="drawerTabs"></div>
     <div id="drawerBody" class="drawer-body"></div>
     <div class="drawer-foot">
-      <button class="sm" id="btnDrawerFlow">按流程跑…</button>
-      <button class="sm ghost" id="btnCopyDoc">复制</button>
+      <button class="sm" id="btnDrawerFlow" data-i18n="按流程跑…">按流程跑…</button>
+      <button class="sm ghost" id="btnCopyDoc" data-i18n="复制">复制</button>
     </div>
   </aside>
 </div>
@@ -609,7 +629,147 @@ const T = new URLSearchParams(location.search).get('t') || '';
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-const LABEL = { draft: '草稿', ready: '待实现', impl: '已交付', review: '审查中', reviewed: '待裁决', revise: '待重修', accepted: '已接受', rejected: '已放弃' };
+/* ---------- 界面语言（只翻译界面外壳；任务标题/文档/日志/AI 输出保持原文） ---------- */
+const LANG_KEY = 'collab-ui-lang';
+const initialLang = (() => {
+  try {
+    const q = new URLSearchParams(location.search).get('lang');
+    if (q === 'en' || q === 'zh') return q;
+    const saved = localStorage.getItem(LANG_KEY);
+    if (saved === 'en' || saved === 'zh') return saved;
+  } catch { /* 无存储/隐私模式忽略 */ }
+  return 'zh';
+})();
+let lang = initialLang;
+const EN = {
+  '协作工作台': 'Collab Workbench', '连接中…': 'Connecting…',
+  '新建工作区': 'New workspace', '追加任务': 'Add task', '角色与流程': 'Roles & flows', '全部': 'All', '进行中': 'Active', '待裁决': 'Awaiting decision', '已结束': 'Finished',
+  '执行': 'Run', '按流程跑…': 'Run flow…', '关闭': 'Close', '自动滚动': 'Auto-scroll', '清空': 'Clear', '复制': 'Copy',
+  '目录不存在会自动创建;已有的 AGENTS.md / CLAUDE.md 只追加说明,不覆盖。': 'Missing folders are created automatically; existing AGENTS.md / CLAUDE.md files only get notes appended, never overwritten.',
+  '任务挂在已有工作区下面,产物写进那个目录。': 'The task belongs to an existing workspace; artifacts are written into that folder.',
+  '工作区目录': 'Workspace folder', '浏览…': 'Browse…', '顺便创建第一个任务': 'Also create the first task',
+  '任务名(小写字母、数字、短横线)': 'Task slug (lowercase letters, digits, hyphens)', '任务标题': 'Task title', '目标': 'Goal',
+  '背景与约束(一行一条)': 'Background & constraints (one per line)', '交付物绝对路径(一行一条)': 'Deliverable absolute paths (one per line)', '验收标准(一行一条)': 'Acceptance criteria (one per line)',
+  '明确不做的事(一行一条)': 'Explicitly out of scope (one per line)', '待确认(一行一条)': 'Open questions (one per line)', '取消': 'Cancel', '创建': 'Create', '创建任务': 'Create task', '工作区': 'Workspace',
+  '裁决': 'Decision', '谁来裁决': 'Who decides', '我自己裁决': "I'll decide myself", '交给裁决方自动裁决（roles.judge）': 'Let the judge decide automatically (roles.judge)', '退回重修': 'Send back for revision', '接受': 'Accept',
+  '按流程跑': 'Run a flow', '选择流程': 'Choose a flow', '或临时指定阶段（逗号分隔，可留空）': 'Or specify stages ad hoc (comma-separated, optional)',
+  '阶段固定为 design / implement / review / judge；填了这里就优先用它。': 'Stages are fixed to design / implement / review / judge; if you fill this in, it takes precedence.', '开始跑': 'Start run',
+  '写进 workbench.config.json；保存后下一次执行立即生效，其它字段保持不变。': 'Saved to workbench.config.json; takes effect on the next run, other fields are kept.',
+  '设计 planner': 'Planner (planner)', '实现 implementer': 'Implementer', '审查 reviewer': 'Reviewer (reviewer)', '裁决 judge': 'Judge (judge)',
+  '流程（一行一个：名字 = 阶段, 阶段）': 'Flows (one per line: name = stage, stage)',
+  '阶段只能是 design / implement / review / judge。名字只能用字母、数字、短横线、下划线；内置 auto / full / implement / review / judge 也可在这里覆盖。': 'Stages must be design / implement / review / judge. Names allow letters, digits, hyphens and underscores; built-in auto / full / implement / review / judge flows can be overridden here too.',
+  '提示：implementer 建议选 dsh 或 codex（有沙箱）；claude 写模式只有工具白名单，没有路径沙箱。': "Tip: set implementer to dsh or codex (they have a sandbox); claude in write mode only has a tool allowlist, no path sandbox.",
+  '填入默认': 'Fill defaults', '保存': 'Save', '确认': 'Confirm', '确定': 'OK', '任务详情': 'Task details',
+  '审查': 'Review', '归档': 'Archive', '执行中': 'Run', '起草': 'Draft',
+  '审查 {v}': 'Review {v}', '待 {agent} 裁决': 'Pending {agent} decision', '还没有任务': 'No tasks yet', '点上面的「新建工作区」开始': 'Click “New workspace” above to get started.',
+  '{n} 个任务': '{n} task(s)', '其他目录…': 'Other folder…', '还没有工作区,请手填目录': 'No workspaces yet — type a folder path', '[运行] ': '[run] ',
+  '已接受': 'Accepted', '打回重修': 'Sent back for revision', '已放弃': 'Rejected', '✓ 裁决: {label}': '✓ Decision: {label}',
+  '✓ 审查通过 PASS': '✓ Review passed: PASS', '✕ 审查不通过 FAIL': '✕ Review failed: FAIL', '完成': 'Done',
+  '查看裁决': 'View decision', '去裁决': 'Decide', '继续审查': 'Continue review', '服务没有响应': 'The service is not responding',
+  '读取失败': 'Failed to load', '尚未审查,或审查报告为空': 'Not reviewed yet, or the review report is empty', '审查判定:': 'Review verdict: ',
+  '{title} · 理由会写进 90-decision.md': '{title} · the reason will be written to 90-decision.md',
+  '裁决理由(接受时必填)': 'Decision reason (required when accepting)', '裁决理由(建议填写)': 'Decision reason (recommended)',
+  '接受等于覆盖审查结论,必须说明理由。': 'Accepting overrides the review verdict, so a reason is required.', '没有找到审查报告,接受会记为「无审查依据」。': 'No review report found; accepting will be recorded as “no review basis”.',
+  '让裁决方自动裁决': 'Let the judge decide', '工作台会调起 roles.judge 指定的执行器自动裁决(通常 30~90 秒),结论直接写进 90-decision.md。': 'The workbench invokes the executor configured in roles.judge to decide automatically (usually 30–90s); the verdict is written straight to 90-decision.md.',
+  '接受 FAIL 需要先写理由': 'Accepting a FAIL requires a written reason first', '接受 FAIL 必须写理由': 'Accepting a FAIL requires a written reason',
+  '裁决失败': 'Decision failed', '已接受,裁决已记录': 'Accepted — decision recorded', '已退回重修': 'Sent back for revision',
+  '任务详情': 'Task details', '(还没有这份文件)': '(This file has not been written yet)', '加载历史快照…': 'Loading history snapshots…',
+  '这个任务还没有历史快照。每成功跑完一个阶段会在 jobs/<id>/history/ 留一份。': 'This task has no history snapshots yet. Every completed stage leaves one in jobs/<id>/history/.',
+  '(这份快照里没有该文件)': '(This file is not in this snapshot)', '先打开一个任务': 'Open a task first', '正在执行,先等它跑完': 'A run is in progress — wait for it to finish',
+  '任务 {id}：选择一个流程，或在下面临时写阶段组合。': 'Task {id}: choose a flow, or type a custom stage list below.', '当前选中：{stages}': 'Selected: {stages}',
+  '流程格式不对：「{line}」（应为 名字 = 阶段1, 阶段2）': 'Bad flow format: “{line}” (expected: name = stage1, stage2)', '流程 {name} 没有阶段': 'Flow {name} has no stages',
+  '保存失败': 'Save failed', '已保存，下一次执行生效': 'Saved — takes effect on the next run', '已填入默认值，点保存生效': 'Defaults filled in — click Save to apply',
+  '先选一个目录': 'Pick a folder first', '创建失败': 'Create failed', '工作区已创建,任务:{id}': 'Workspace created — task: {id}', '工作区已创建': 'Workspace created',
+  '▸ 任务已建好,点「开始执行」按默认流程跑（实现 → 审查）': '▸ Task created. Click “Start run” to run the default flow (implement → review).', '开始执行': 'Start run',
+  '先选工作区,或手填目录': 'Pick a workspace first, or type a folder path', '任务名必填': 'Task slug is required', '任务已创建': 'Task created',
+  '归档后任务会移到 jobs\\_archive 备份,不会删除。': 'Archived tasks are moved to jobs\\_archive as a backup; nothing is deleted.', '归档失败': 'Archive failed', '已归档': 'Archived',
+  '日志已复制': 'Log copied', '复制失败': 'Copy failed', '已复制': 'Copied', '没有可用流程': 'No flow available',
+};
+const PH = {
+  wsDir: { zh: 'D:\\我的项目', en: 'D:\\my-project' },
+  wsSlug: { zh: 'feat-login', en: 'feat-login' },
+  wsTitle: { zh: '给登录页加验证码', en: 'Add a captcha to the login page' },
+  wsGoal: { zh: '登录页加四位数字验证码', en: 'Add a 4-digit numeric captcha to the login page' },
+  wsBackground: { zh: '已有登录接口,不能改后端\n移动端优先', en: "Existing login API; backend can't change\nMobile first" },
+  wsDeliverables: { zh: 'C:\\项目\\src\\login.js\nC:\\项目\\tests\\login.test.js', en: 'C:\\project\\src\\login.js\nC:\\project\\tests\\login.test.js' },
+  wsCriteria: { zh: '错误时提示「验证码错误」\n连错三次锁定 60 秒', en: 'Show “Incorrect captcha” on error\nLock for 60 seconds after 3 wrong tries' },
+  wsOutOfScope: { zh: '不接短信验证码\n不改数据库结构', en: "No SMS captcha\nDon't change the DB schema" },
+  wsToConfirm: { zh: '验证码有效期默认多久?', en: 'How long should a captcha stay valid by default?' },
+  taskProjOther: { zh: '或手填目录路径', en: 'Or type a folder path' },
+  taskSlug: { zh: 'feat-y', en: 'feat-y' },
+  taskTitle: { zh: '给列表加分页', en: 'Add pagination to the list' },
+  taskGoal: { zh: '超过 20 条时分页', en: 'Paginate when there are more than 20 rows' },
+  taskBackground: { zh: '列表数据来自现成接口\n不能改后端分页协议', en: "List data comes from an existing API\nCan't change the backend pagination contract" },
+  taskDeliverables: { zh: 'C:\\项目\\src\\list.js\nC:\\项目\\tests\\list.test.js', en: 'C:\\project\\src\\list.js\nC:\\project\\tests\\list.test.js' },
+  taskCriteria: { zh: '超过 20 条显示分页\n翻页后数据正确', en: 'Show pagination above 20 items\nPages return the right data' },
+  taskOutOfScope: { zh: '不做无限滚动\n不改接口返回结构', en: "No infinite scroll\nDon't change the API response shape" },
+  taskToConfirm: { zh: '每页默认 20 条可以吗?', en: 'Is 20 items per page OK?' },
+  decideReason: { zh: '写清楚为什么这么判,方便以后回看', en: 'Explain the decision clearly so it makes sense later' },
+  flowCustom: { zh: '例如 implement,review', en: 'e.g. implement,review' },
+};
+const LABELS = {
+  zh: { draft: '草稿', ready: '待实现', impl: '已交付', review: '审查中', reviewed: '待裁决', revise: '待重修', accepted: '已接受', rejected: '已放弃' },
+  en: { draft: 'Draft', ready: 'To implement', impl: 'Implemented', review: 'Reviewing', reviewed: 'Needs decision', revise: 'Needs revision', accepted: 'Accepted', rejected: 'Rejected' },
+};
+function stateLabel(st) { return (LABELS[lang] || LABELS.zh)[st] || st; }
+function tr(s, vars) {
+  let out = lang === 'en' ? (EN[s] ?? s) : s;
+  if (vars) out = out.replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? '');
+  return out;
+}
+/* 服务端 SSE / API 返回的中文说明，在英文界面里按已知模式翻译；真正的内容/日志保持原文 */
+function localizeServerText(text) {
+  const raw = String(text == null ? '' : text);
+  if (lang !== 'en' || !raw) return raw;
+  const map = {
+    '找不到这个任务': 'Task not found', '规格还没填:00-spec.md 还是空模板,先写好目标和验收标准': 'Spec is empty: 00-spec.md is still the blank template — write the goal and acceptance criteria first',
+    'status.json 读取失败,无法执行': 'Failed to read status.json; cannot run', '还没有有效的 10-impl.md,不能只重跑审查': 'No valid 10-impl.md yet; cannot run review alone',
+    '只重跑审查,跳过实现': 'Review-only run: skipping implementation', '已有交付物,跳过 DSH,直接审查': 'Deliverable already exists: skipping DSH and going straight to review',
+    'DSH 没有交付有效的 10-impl.md(文件需大于 20 字节),看上面的日志': 'DSH did not deliver a valid 10-impl.md (must be >20 bytes); check the log above',
+    'Codex 没有交付有效的 20-review.md(文件需大于 20 字节),看上面的日志': 'Codex did not deliver a valid 20-review.md (must be >20 bytes); check the log above',
+    '流程名不合法': 'Invalid flow name', 'status.json 读取失败,无法裁决': 'Failed to read status.json; cannot decide', '没有可用流程': 'No flow available',
+  };
+  if (map[raw]) return map[raw];
+  let m;
+  if ((m = raw.match(/^这个任务正在执行\((.+)\),等它结束$/))) return `Task ${m[1]} is already running — wait for it to finish`;
+  if ((m = raw.match(/^工作目录已被删除:(.+)$/))) return `The working folder has been deleted: ${m[1]}`;
+  if ((m = raw.match(/^(.+) 开始实现\(通常 1~3 分钟\)$/))) return `${m[1]} started implementing (usually 1–3 min)`;
+  if ((m = raw.match(/^(.+) 开始审查$/))) return `${m[1]} started reviewing`;
+  if ((m = raw.match(/^Codex 退出码 (\d+),审查未完成,看上面的日志$/))) return `Codex exited with code ${m[1]}; review did not finish — check the log above`;
+  if ((m = raw.match(/^流程 (.+) 开始$/))) return `Flow ${m[1]} started`;
+  if ((m = raw.match(/^流程 (.+) 退出码 (\d+),看上面的日志\(当前状态 (.+)\)$/))) return `Flow ${m[1]} exited with code ${m[2]} — check the log above (current state: ${m[3]})`;
+  if ((m = raw.match(/^流程 (.+) 完成$/))) return `Flow ${m[1]} finished`;
+  if ((m = raw.match(/^已把裁决权交给 (.+)$/))) return `Decision delegated to ${m[1]}`;
+  if ((m = raw.match(/^(.+) 正在裁决\(通常 30~90 秒\)$/))) return `${m[1]} is judging (usually 30–90s)`;
+  if ((m = raw.match(/^(.+) 退出码 (\d+),裁决未完成;任务仍是「待裁决」,可以手动 decide 或换配置重试$/))) return `${m[1]} exited with code ${m[2]}; judging did not finish. The task is still awaiting a decision — decide manually or change the config and retry`;
+  if ((m = raw.match(/^裁决:(.+)$/))) { const dm = { 接受: 'Accepted', 打回重修: 'Sent back for revision', 放弃: 'Rejected' }; return `Decision: ${dm[m[1]] || m[1]}`; }
+  if ((m = raw.match(/^只有「待裁决」状态才能交给裁决方,当前是 (.+)$/))) return `Only tasks awaiting a decision can be delegated to the judge; current state: ${m[1]}`;
+  if ((m = raw.match(/^缺少有效的 (.+),不能自动裁决$/))) return `Missing a valid ${m[1]}; cannot judge automatically`;
+  if ((m = raw.match(/^\[studio\] DSH 退出码 (\d+),但 10-impl.md 有效,继续下一步\(请核对日志\)$/))) return `[studio] DSH exited with code ${m[1]}, but 10-impl.md is valid — continuing (check the log)`;
+  return raw;
+}
+function applyStatic() {
+  document.documentElement.lang = lang === 'en' ? 'en' : 'zh-CN';
+  document.title = tr('协作工作台');
+  document.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = tr(el.getAttribute('data-i18n')); });
+  document.querySelectorAll('[data-i18n-ph]').forEach((el) => { const key = el.getAttribute('data-i18n-ph'); if (PH[key]) el.setAttribute('placeholder', PH[key][lang]); });
+  document.querySelectorAll('#langSwitch button').forEach((b) => { const on = b.getAttribute('data-lang') === lang; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+  const rp = $('rootpath');
+  if (rp && !rp.dataset.loaded) rp.textContent = tr('连接中…');
+}
+function setLang(next) {
+  if (!['zh', 'en'].includes(next) || next === lang) return;
+  lang = next;
+  try { localStorage.setItem(LANG_KEY, lang); } catch { /* 忽略 */ }
+  applyStatic();
+  renderJobs();
+  if (drawerJob) renderDrawer();
+  if (!$('dlgFlow').classList.contains('hidden')) {
+    $('flowHint').textContent = tr('当前选中：{stages}', { stages: flowStagesText($('flowSelect').value) || '—' });
+  }
+  if (!$('dlgDecide').classList.contains('hidden')) syncDecideUI();
+  if (!$('dlgConfirm').classList.contains('hidden')) { /* 当前确认文本由调用方传入，保持原样 */ }
+}
 const ACTIVE = ['draft', 'ready', 'impl', 'review', 'revise'];
 const AGENT_NAME = { claude: 'Claude', codex: 'Codex', dsh: 'DSH' };
 
@@ -637,7 +797,7 @@ async function api(pathname, body) {
 function toast(message, kind) {
   const el = document.createElement('div');
   el.className = 'toast ' + (kind || '');
-  el.textContent = message;
+  el.textContent = localizeServerText(message);
   $('toasts').appendChild(el);
   setTimeout(() => el.remove(), 4000);
 }
@@ -655,10 +815,10 @@ function close(id) { $(id).classList.add('hidden'); }
 function actionBtns(j) {
   const id = esc(j.id);
   const b = (act, text, cls) => '<button class="sm ' + (cls || '') + '" data-act="' + act + '" data-id="' + id + '">' + text + '</button>';
-  if (j.state === 'reviewed') return b('decide', '裁决', 'primary');
-  if (j.state === 'impl') return b('review', '审查', 'primary');
-  if (j.state === 'draft' || j.state === 'ready' || j.state === 'revise') return b('run', '执行', 'primary');
-  return b('archive', '归档');
+  if (j.state === 'reviewed') return b('decide', esc(lang === 'en' ? 'Decide' : '裁决'), 'primary');
+  if (j.state === 'impl') return b('review', esc(tr('审查')), 'primary');
+  if (j.state === 'draft' || j.state === 'ready' || j.state === 'revise') return b('run', esc(tr('执行')), 'primary');
+  return b('archive', esc(tr('归档')));
 }
 function visible(j) {
   if (filter === 'all') return true;
@@ -672,21 +832,22 @@ function renderJobs() {
     '<article class="task" data-id="' + esc(j.id) + '" data-s="' + esc(j.state) + '">' +
       '<div class="task-body">' +
         '<div class="task-title">' + esc(j.title) +
-          '<span class="tag ' + esc(j.state) + '">' + esc(LABEL[j.state] || j.state) + '</span>' +
-          (j.state === 'reviewed' && j.verdict ? '<span class="tag verdict-' + (j.verdict === 'PASS' ? 'pass' : 'fail') + '">审查 ' + esc(j.verdict) + '</span>' : '') +
-          (j.state === 'reviewed' && j.decideBy ? '<span class="tag claude">待 ' + esc(AGENT_NAME[j.decideBy] || j.decideBy) + ' 裁决</span>' : '') +
+          '<span class="tag ' + esc(j.state) + '">' + esc(stateLabel(j.state)) + '</span>' +
+          (j.state === 'reviewed' && j.verdict ? '<span class="tag verdict-' + (j.verdict === 'PASS' ? 'pass' : 'fail') + '">' + esc(tr('审查 {v}', { v: j.verdict })) + '</span>' : '') +
+          (j.state === 'reviewed' && j.decideBy ? '<span class="tag claude">' + esc(tr('待 {agent} 裁决', { agent: AGENT_NAME[j.decideBy] || j.decideBy })) + '</span>' : '') +
         '</div>' +
         '<div class="task-meta"><span>' + esc(j.owner) + '</span><span>' + esc(fmtTime(j.updated)) + '</span><span class="jid">' + esc(j.id) + '</span></div>' +
       '</div>' +
       '<div class="task-actions">' + actionBtns(j) + '</div>' +
     '</article>').join('')
-    : '<div class="empty"><b>还没有任务</b>点上面的「新建工作区」开始</div>';
+    : '<div class="empty"><b>' + esc(tr('还没有任务')) + '</b>' + esc(tr('点上面的「新建工作区」开始')) + '</div>';
 }
 
 async function loadJobs() {
   try {
     const r = await api('/api/jobs');
     if (!r.ok) return;
+    $('rootpath').dataset.loaded = '1';
     $('rootpath').textContent = r.root;
     jobs = r.jobs || [];
     renderJobs();
@@ -700,9 +861,9 @@ async function loadProjects() {
     const sel = $('taskProj');
     const cur = sel.value;
     sel.innerHTML = r.projects.length
-      ? r.projects.map((p) => '<option value="' + esc(p.path) + '">' + esc(p.path) + ' · ' + p.count + ' 个任务</option>').join('')
-        + '<option value="__other">其他目录…</option>'
-      : '<option value="__other">还没有工作区,请手填目录</option>';
+      ? r.projects.map((p) => '<option value="' + esc(p.path) + '">' + esc(p.path) + ' · ' + esc(tr('{n} 个任务', { n: p.count })) + '</option>').join('')
+        + '<option value="__other">' + esc(tr('其他目录…')) + '</option>'
+      : '<option value="__other">' + esc(tr('还没有工作区,请手填目录')) + '</option>';
     if (cur && [...sel.options].some((o) => o.value === cur)) sel.value = cur;
     else if (!r.projects.length) sel.value = '__other';
     $('taskProjOther').classList.toggle('hidden', sel.value !== '__other');
@@ -719,7 +880,7 @@ function step(text, cls) {
 function appendLog(tag, line) {
   const s = document.createElement('span');
   s.className = tag === 'dsh' ? 'dsh' : tag === 'claude' ? 'claude' : 'review';
-  const prefix = tag === 'dsh' ? '[DSH] ' : tag === 'claude' ? '[Claude] ' : tag === 'codex' ? '[Codex] ' : tag === 'run' ? '[运行] ' : '[' + tag + '] ';
+  const prefix = tag === 'dsh' ? '[DSH] ' : tag === 'claude' ? '[Claude] ' : tag === 'codex' ? '[Codex] ' : tag === 'run' ? tr('[运行] ') : '[' + tag + '] ';
   s.textContent = prefix + line + '\n';
   $('log').appendChild(s);
   if ($('log').childNodes.length > 800) $('log').removeChild($('log').firstChild);
@@ -727,24 +888,24 @@ function appendLog(tag, line) {
 }
 function onEvent(ev) {
   if (ev.phase === 'log') appendLog(ev.step, ev.line);
-  else if (ev.phase === 'step') step('▸ ' + ev.message);
+  else if (ev.phase === 'step') step('▸ ' + localizeServerText(ev.message));
   else if (ev.phase === 'done') {
     if (ev.decision) {
-      const label = { accepted: '接受', revise: '打回重修', rejected: '放弃' }[ev.decision] || ev.decision;
-      step('✓ 裁决:' + label, ev.decision === 'accepted' ? 'ok' : 'err');
-      $('runActions').innerHTML = '<button class="primary sm" data-act="view" data-id="' + esc(ev.jobId) + '">查看裁决</button>';
+      const label = ev.decision === 'accepted' ? tr('已接受') : ev.decision === 'revise' ? tr('打回重修') : ev.decision === 'rejected' ? tr('已放弃') : ev.decision;
+      step(tr('✓ 裁决: {label}', { label }), ev.decision === 'accepted' ? 'ok' : 'err');
+      $('runActions').innerHTML = '<button class="primary sm" data-act="view" data-id="' + esc(ev.jobId) + '">' + esc(tr('查看裁决')) + '</button>';
     } else {
       const pass = ev.verdict === 'PASS';
       const fail = ev.verdict === 'FAIL';
       if (pass || fail) {
-        step((pass ? '✓ 审查通过 PASS' : '✕ 审查不通过 FAIL'), pass ? 'ok' : 'err');
-        $('runActions').innerHTML = '<button class="primary sm" data-act="decide" data-id="' + esc(ev.jobId) + '">去裁决</button>';
+        step((pass ? tr('✓ 审查通过 PASS') : tr('✕ 审查不通过 FAIL')), pass ? 'ok' : 'err');
+        $('runActions').innerHTML = '<button class="primary sm" data-act="decide" data-id="' + esc(ev.jobId) + '">' + esc(tr('去裁决')) + '</button>';
       } else {
-        step('✓ ' + (ev.note || '完成'), 'ok');
-        $('runActions').innerHTML = '<button class="primary sm" data-act="review" data-id="' + esc(ev.jobId) + '">继续审查</button>';
+        step('✓ ' + (ev.note ? localizeServerText(ev.note) : tr('完成')), 'ok');
+        $('runActions').innerHTML = '<button class="primary sm" data-act="review" data-id="' + esc(ev.jobId) + '">' + esc(tr('继续审查')) + '</button>';
       }
     }
-  } else if (ev.phase === 'error') step('✕ ' + ev.message, 'err');
+  } else if (ev.phase === 'error') step('✕ ' + localizeServerText(ev.message), 'err');
 }
 async function runJob(id, mode, flow) {
   if (busy) return;
@@ -762,7 +923,7 @@ async function runJob(id, mode, flow) {
       method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body),
     });
-    if (!resp.ok || !resp.body) throw new Error('服务没有响应');
+    if (!resp.ok || !resp.body) throw new Error(tr('服务没有响应'));
     const reader = resp.body.getReader();
     const dec = new TextDecoder();
     let buf = '';
@@ -798,21 +959,21 @@ function parseVerdictText(text) {
 async function openDecide(id) {
   try {
     const r = await api('/api/job?id=' + encodeURIComponent(id));
-    if (!r.ok) throw new Error(r.error || '读取失败');
+    if (!r.ok) throw new Error(localizeServerText(r.error || tr('读取失败')));
     decideTarget = id;
     const review = r.files.review || '';
     decideVerdict = parseVerdictText(review);
     const v = $('decideVerdict');
     v.className = 'verdict ' + (decideVerdict === 'PASS' ? 'pass' : decideVerdict === 'FAIL' ? 'fail' : 'unknown');
     v.innerHTML = decideVerdict === 'UNKNOWN'
-      ? '尚未审查,或审查报告为空'
-      : '审查判定:' + decideVerdict + ' <small>' + (r.status ? esc(r.status.title) : '') + '</small>';
-    $('decideSub').textContent = (r.status ? r.status.title : id) + ' · 理由会写进 90-decision.md';
+      ? esc(tr('尚未审查,或审查报告为空'))
+      : esc(tr('审查判定:')) + decideVerdict + ' <small>' + (r.status ? esc(r.status.title) : '') + '</small>';
+    $('decideSub').textContent = tr('{title} · 理由会写进 90-decision.md', { title: r.status ? r.status.title : id });
     $('decideReason').value = '';
-    $('decideReasonLabel').textContent = decideVerdict === 'FAIL' ? '裁决理由(接受时必填)' : '裁决理由(建议填写)';
+    $('decideReasonLabel').textContent = decideVerdict === 'FAIL' ? tr('裁决理由(接受时必填)') : tr('裁决理由(建议填写)');
     $('decideHint').textContent = decideVerdict === 'FAIL'
-      ? '接受等于覆盖审查结论,必须说明理由。'
-      : (decideVerdict === 'UNKNOWN' ? '没有找到审查报告,接受会记为「无审查依据」。' : '');
+      ? tr('接受等于覆盖审查结论,必须说明理由。')
+      : (decideVerdict === 'UNKNOWN' ? tr('没有找到审查报告,接受会记为「无审查依据」。') : '');
     $('decideBy').value = (r.status && r.status.decideBy) ? 'claude' : 'human';
     syncDecideUI();
     open('dlgDecide');
@@ -825,9 +986,9 @@ function syncDecideUI() {
   const byClaude = $('decideBy').value === 'claude';
   $('decideReasonField').classList.toggle('hidden', byClaude);
   $('btnDecideRevise').classList.toggle('hidden', byClaude);
-  $('btnDecideAccept').textContent = byClaude ? '让裁决方自动裁决' : '接受';
+  $('btnDecideAccept').textContent = byClaude ? tr('让裁决方自动裁决') : tr('接受');
   $('decideByHint').textContent = byClaude
-    ? '工作台会调起 roles.judge 指定的执行器自动裁决(通常 30~90 秒),结论直接写进 90-decision.md。'
+    ? tr('工作台会调起 roles.judge 指定的执行器自动裁决(通常 30~90 秒),结论直接写进 90-decision.md。')
     : '';
   if (byClaude) {
     $('btnDecideAccept').disabled = false;
@@ -840,7 +1001,7 @@ function syncDecideButtons() {
   if ($('decideBy').value === 'claude') return;
   const need = decideVerdict === 'FAIL' && !$('decideReason').value.trim();
   $('btnDecideAccept').disabled = need;
-  $('btnDecideAccept').title = need ? '接受 FAIL 需要先写理由' : '';
+  $('btnDecideAccept').title = need ? tr('接受 FAIL 需要先写理由') : '';
 }
 
 /** 交给 Claude 裁决:工作台直接调起 headless Claude,执行过程和结论实时显示在面板里 */
@@ -859,7 +1020,7 @@ async function judgeJob(id) {
       method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ jobId: id }),
     });
-    if (!resp.ok || !resp.body) throw new Error('服务没有响应');
+    if (!resp.ok || !resp.body) throw new Error(tr('服务没有响应'));
     const reader = resp.body.getReader();
     const dec = new TextDecoder();
     let buf = '';
@@ -895,29 +1056,31 @@ async function submitDecide(action) {
   if (!decideTarget) return;
   const reason = $('decideReason').value.trim();
   if (action === 'accept' && decideVerdict === 'FAIL' && !reason) {
-    toast('接受 FAIL 必须写理由', 'err');
+    toast(tr('接受 FAIL 必须写理由'), 'err');
     return;
   }
   try {
     const r = await api('/api/decide', { jobId: decideTarget, action: action, reason: reason });
-    if (!r.ok) throw new Error(r.error || '裁决失败');
+    if (!r.ok) throw new Error(localizeServerText(r.error || tr('裁决失败')));
     close('dlgDecide');
     $('runActions').innerHTML = '';
-    toast(action === 'accept' ? '已接受,裁决已记录' : '已退回重修', 'ok');
+    toast(action === 'accept' ? tr('已接受,裁决已记录') : tr('已退回重修'), 'ok');
     await loadJobs();
     if (drawerJob === decideTarget) await openJob(decideTarget);
   } catch (e) { toast(e.message, 'err'); }
 }
 
 /* ---------- 详情抽屉 ---------- */
-const TABS = [['spec', '规格'], ['impl', '交付'], ['review', '审查'], ['decision', '裁决'], ['history', '历史']];
+const TABS_ZH = [['spec', '规格'], ['impl', '交付'], ['review', '审查'], ['decision', '裁决'], ['history', '历史']];
+const TABS_EN = [['spec', 'Spec'], ['impl', 'Delivery'], ['review', 'Review'], ['decision', 'Decision'], ['history', 'History']];
+function tabsList() { return lang === 'en' ? TABS_EN : TABS_ZH; }
 let drawerJob = null;
 let drawerFiles = {};
 let drawerTab = 'spec';
 function renderDrawer() {
   if (!drawerJob) return;
-  $('drawerTitle').textContent = (drawerFiles.title || '') + '  ·  ' + (LABEL[drawerFiles.state] || '');
-  $('drawerTabs').innerHTML = TABS.map(([k, label]) =>
+  $('drawerTitle').textContent = (drawerFiles.title || '') + '  ·  ' + stateLabel(drawerFiles.state);
+  $('drawerTabs').innerHTML = tabsList().map(([k, label]) =>
     '<button class="tab ' + (drawerTab === k ? 'on' : '') + '" data-tab="' + k + '">' + label + '</button>').join('');
   const body = $('drawerBody');
   if (drawerTab === 'history') {
@@ -926,13 +1089,13 @@ function renderDrawer() {
     return;
   }
   body.classList.remove('hist');
-  body.textContent = drawerFiles[drawerTab] || '(还没有这份文件)';
+  body.textContent = drawerFiles[drawerTab] || tr('(还没有这份文件)');
   body.scrollTop = 0;
 }
 async function openJob(id) {
   try {
     const r = await api('/api/job?id=' + encodeURIComponent(id));
-    if (!r.ok) throw new Error(r.error || '读取失败');
+    if (!r.ok) throw new Error(localizeServerText(r.error || tr('读取失败')));
     drawerJob = id;
     drawerFiles = { ...(r.files || {}), title: r.status ? r.status.title : '', state: r.status ? r.status.state : '' };
     drawerHistory = null; histSnap = null; histFile = 'spec';
@@ -956,21 +1119,23 @@ function currentHistSnapshot() {
 }
 function renderHistory() {
   const body = $('drawerBody');
-  if (drawerHistory === null) { body.innerHTML = '<div class="muted">加载历史快照…</div>'; return; }
+  if (drawerHistory === null) { body.innerHTML = '<div class="muted">' + esc(tr('加载历史快照…')) + '</div>'; return; }
   if (!drawerHistory.length) {
-    body.innerHTML = '<div class="muted">这个任务还没有历史快照。每成功跑完一个阶段会在 jobs/&lt;id&gt;/history/ 留一份。</div>';
+    body.innerHTML = '<div class="muted">' + esc(tr('这个任务还没有历史快照。每成功跑完一个阶段会在 jobs/<id>/history/ 留一份。')) + '</div>';
     return;
   }
   const cur = currentHistSnapshot();
   const opts = drawerHistory.slice().reverse().map((s) =>
     '<option value="' + esc(s.name) + '"' + (s.name === histSnap ? ' selected' : '') + '>' + esc(s.name) + '</option>').join('');
-  const files = [['spec', '规格'], ['impl', '交付'], ['review', '审查'], ['decision', '裁决'], ['status', 'status']];
+  const files = lang === 'en'
+    ? [['spec', 'Spec'], ['impl', 'Delivery'], ['review', 'Review'], ['decision', 'Decision'], ['status', 'status']]
+    : [['spec', '规格'], ['impl', '交付'], ['review', '审查'], ['decision', '裁决'], ['status', 'status']];
   const btns = files.map(([k, label]) =>
     '<button class="sm ' + (histFile === k ? 'primary' : 'ghost') + '" data-hist-file="' + k + '">' + label + '</button>').join('');
   body.innerHTML =
     '<div class="hist-toolbar"><select id="histSnapSel">' + opts + '</select></div>' +
     '<div class="hist-files">' + btns + '</div>' +
-    '<pre class="hist-content">' + esc((cur && cur.files ? cur.files[histFile] : '') || '(这份快照里没有该文件)') + '</pre>';
+    '<pre class="hist-content">' + esc((cur && cur.files ? cur.files[histFile] : '') || tr('(这份快照里没有该文件)')) + '</pre>';
   const sel = document.getElementById('histSnapSel');
   if (sel) sel.onchange = () => { histSnap = sel.value; renderHistory(); };
   body.querySelectorAll('[data-hist-file]').forEach((b) => {
@@ -988,16 +1153,16 @@ function flowStagesText(name) {
   return st ? st.join(' → ') : '';
 }
 async function openFlowDialog(id) {
-  if (!id) { toast('先打开一个任务', 'err'); return; }
-  if (busy) { toast('正在执行,先等它跑完'); return; }
+  if (!id) { toast(tr('先打开一个任务'), 'err'); return; }
+  if (busy) { toast(tr('正在执行,先等它跑完')); return; }
   activeRunJob = id;
   await loadMeta();
   const flows = (meta && meta.flows) || {};
-  $('flowSub').textContent = '任务 ' + id + '：选择一个流程，或在下面临时写阶段组合。';
+  $('flowSub').textContent = tr('任务 {id}：选择一个流程，或在下面临时写阶段组合。', { id });
   $('flowSelect').innerHTML = Object.keys(flows).map((n) =>
     '<option value="' + esc(n) + '">' + esc(n) + ' — ' + esc(flows[n].join(' → ')) + '</option>').join('');
   $('flowCustom').value = '';
-  $('flowHint').textContent = '当前选中：' + (flowStagesText($('flowSelect').value) || '—');
+  $('flowHint').textContent = tr('当前选中：{stages}', { stages: flowStagesText($('flowSelect').value) || '—' });
   open('dlgFlow');
 }
 async function openSettings() {
@@ -1017,9 +1182,9 @@ function parseFlowsText(text) {
     const line = raw.trim();
     if (!line || line.startsWith('#')) continue;
     const m = line.match(/^([a-zA-Z0-9_-]+)\s*=\s*(.+)$/);
-    if (!m) throw new Error('流程格式不对：「' + line + '」（应为 名字 = 阶段1, 阶段2）');
+    if (!m) throw new Error(tr('流程格式不对：「{line}」（应为 名字 = 阶段1, 阶段2）', { line }));
     const stages = m[2].split(',').map((s) => s.trim()).filter(Boolean);
-    if (!stages.length) throw new Error('流程 ' + m[1] + ' 没有阶段');
+    if (!stages.length) throw new Error(tr('流程 {name} 没有阶段', { name: m[1] }));
     out[m[1]] = stages;
   }
   return out;
@@ -1033,11 +1198,11 @@ async function saveSettingsFromForm() {
   };
   const workflows = parseFlowsText($('settingsFlows').value);
   const r = await api('/api/settings', { roles, workflows });
-  if (!r.ok) throw new Error(r.error || '保存失败');
+  if (!r.ok) throw new Error(localizeServerText(r.error || tr('保存失败')));
   meta = null;
   await loadMeta();
   close('dlgSettings');
-  toast('已保存，下一次执行生效', 'ok');
+  toast(tr('已保存，下一次执行生效'), 'ok');
   loadJobs();
 }
 function fillDefaultSettings() {
@@ -1046,7 +1211,7 @@ function fillDefaultSettings() {
   $('roleReviewer').value = 'codex';
   $('roleJudge').value = 'claude';
   $('settingsFlows').value = 'auto = implement, review\nfull = implement, review, judge\nimplement = implement\nreview = review\njudge = judge';
-  toast('已填入默认值，点保存生效', 'ok');
+  toast(tr('已填入默认值，点保存生效'), 'ok');
 }
 
 /* ---------- 创建 ---------- */
@@ -1056,7 +1221,7 @@ async function browseDir() {
 }
 async function createWs() {
   const body = { dir: $('wsDir').value.trim() };
-  if (!body.dir) throw new Error('先选一个目录');
+  if (!body.dir) throw new Error(tr('先选一个目录'));
   if ($('wsMakeTask').checked) {
     body.slug = $('wsSlug').value.trim();
     body.title = $('wsTitle').value.trim();
@@ -1068,10 +1233,10 @@ async function createWs() {
     body.toConfirm = $('wsToConfirm').value;
   }
   const r = await api('/api/create', body);
-  if (!r.ok) throw new Error(r.error || '创建失败');
+  if (!r.ok) throw new Error(localizeServerText(r.error || tr('创建失败')));
   close('dlgWs');
   const jobId = r.jobId;
-  toast(jobId ? '工作区已创建,任务:' + jobId : '工作区已创建', 'ok');
+  toast(jobId ? tr('工作区已创建,任务:{id}', { id: jobId }) : tr('工作区已创建'), 'ok');
   $('wsDir').value = ''; $('wsSlug').value = ''; $('wsTitle').value = ''; $('wsGoal').value = '';
   $('wsBackground').value = ''; $('wsDeliverables').value = ''; $('wsCriteria').value = '';
   $('wsOutOfScope').value = ''; $('wsToConfirm').value = '';
@@ -1089,16 +1254,16 @@ function openDecideOrRun(id) {
   $('runJob').textContent = id;
   $('steps').innerHTML = '';
   $('log').textContent = '';
-  step('▸ 任务已建好,点「开始执行」按默认流程跑（实现 → 审查）');
-  $('runActions').innerHTML = '<button class="primary sm" data-act="run" data-id="' + esc(id) + '">开始执行</button> ' +
-    '<button class="sm" data-act="flow" data-id="' + esc(id) + '">按流程跑…</button>';
+  step(tr('▸ 任务已建好,点「开始执行」按默认流程跑（实现 → 审查）'));
+  $('runActions').innerHTML = '<button class="primary sm" data-act="run" data-id="' + esc(id) + '">' + esc(tr('开始执行')) + '</button> ' +
+    '<button class="sm" data-act="flow" data-id="' + esc(id) + '">' + esc(tr('按流程跑…')) + '</button>';
 }
 async function createTask() {
   const sel = $('taskProj').value;
   const dir = sel === '__other' ? $('taskProjOther').value.trim() : sel;
   const slug = $('taskSlug').value.trim();
-  if (!dir) throw new Error('先选工作区,或手填目录');
-  if (!slug) throw new Error('任务名必填');
+  if (!dir) throw new Error(tr('先选工作区,或手填目录'));
+  if (!slug) throw new Error(tr('任务名必填'));
   const r = await api('/api/create', {
     dir, slug,
     title: $('taskTitle').value.trim(),
@@ -1109,9 +1274,9 @@ async function createTask() {
     outOfScope: $('taskOutOfScope').value,
     toConfirm: $('taskToConfirm').value,
   });
-  if (!r.ok) throw new Error(r.error || '创建失败');
+  if (!r.ok) throw new Error(localizeServerText(r.error || tr('创建失败')));
   close('dlgTask');
-  toast('任务已创建', 'ok');
+  toast(tr('任务已创建'), 'ok');
   $('taskSlug').value = ''; $('taskTitle').value = ''; $('taskGoal').value = '';
   $('taskBackground').value = ''; $('taskDeliverables').value = ''; $('taskCriteria').value = '';
   $('taskOutOfScope').value = ''; $('taskToConfirm').value = '';
@@ -1121,8 +1286,8 @@ async function createTask() {
 let confirmResolve = null;
 function askConfirm(text, okText) {
   $('confirmText').textContent = text;
-  $('confirmTitle').textContent = '确认';
-  $('btnConfirmOk').textContent = okText || '确定';
+  $('confirmTitle').textContent = tr('确认');
+  $('btnConfirmOk').textContent = okText || tr('确定');
   open('dlgConfirm');
   return new Promise((res) => { confirmResolve = res; });
 }
@@ -1132,11 +1297,11 @@ function settleConfirm(value) {
 }
 
 async function archive(id) {
-  const ok = await askConfirm('归档后任务会移到 jobs\\_archive 备份,不会删除。', '归档');
+  const ok = await askConfirm(tr('归档后任务会移到 jobs\\_archive 备份,不会删除。'), tr('归档'));
   if (!ok) return;
   const r = await api('/api/archive', { jobId: id });
-  if (!r.ok) throw new Error(r.error || '归档失败');
-  toast('已归档', 'ok');
+  if (!r.ok) throw new Error(localizeServerText(r.error || tr('归档失败')));
+  toast(tr('已归档'), 'ok');
   loadJobs();
 }
 
@@ -1157,11 +1322,11 @@ $('btnRunClose').onclick = () => close('runpanel');
 $('btnSettings').onclick = async () => { try { await openSettings(); } catch (e) { toast(e.message, 'err'); } };
 $('btnFlowRun').onclick = async () => { try { await openFlowDialog(activeRunJob || drawerJob); } catch (e) { toast(e.message, 'err'); } };
 $('btnDrawerFlow').onclick = async () => { try { await openFlowDialog(drawerJob); } catch (e) { toast(e.message, 'err'); } };
-$('flowSelect').onchange = () => { $('flowHint').textContent = '当前选中：' + (flowStagesText($('flowSelect').value) || '—'); };
+$('flowSelect').onchange = () => { $('flowHint').textContent = tr('当前选中：{stages}', { stages: flowStagesText($('flowSelect').value) || '—' }); };
 $('btnFlowGo').onclick = () => {
   const custom = $('flowCustom').value.trim();
   const flow = custom || $('flowSelect').value;
-  if (!flow) { toast('没有可用流程', 'err'); return; }
+  if (!flow) { toast(tr('没有可用流程'), 'err'); return; }
   close('dlgFlow');
   close('drawer'); drawerJob = null;
   runJob(activeRunJob, 'auto', flow);
@@ -1173,7 +1338,7 @@ $('btnSettingsSave').onclick = async () => {
 };
 $('btnDrawerClose').onclick = () => { close('drawer'); drawerJob = null; };
 $('drawerMask').onclick = () => { close('drawer'); drawerJob = null; };
-$('btnCopyLog').onclick = async () => { try { await navigator.clipboard.writeText($('log').textContent); toast('日志已复制', 'ok'); } catch { toast('复制失败', 'err'); } };
+$('btnCopyLog').onclick = async () => { try { await navigator.clipboard.writeText($('log').textContent); toast(tr('日志已复制'), 'ok'); } catch { toast(tr('复制失败'), 'err'); } };
 $('btnClearLog').onclick = () => { $('log').textContent = ''; };
 $('btnCopyDoc').onclick = async () => {
   let text = '';
@@ -1183,10 +1348,13 @@ $('btnCopyDoc').onclick = async () => {
   } else {
     text = drawerFiles[drawerTab] || '';
   }
-  try { await navigator.clipboard.writeText(text); toast('已复制', 'ok'); } catch { toast('复制失败', 'err'); }
+  try { await navigator.clipboard.writeText(text); toast(tr('已复制'), 'ok'); } catch { toast(tr('复制失败'), 'err'); }
 };
 
 document.addEventListener('click', async (e) => {
+  const langBtn = e.target.closest('#langSwitch button[data-lang]');
+  if (langBtn) { setLang(langBtn.dataset.lang); return; }
+
   const closer = e.target.closest('[data-close]');
   if (closer) {
     if (closer.dataset.close === 'dlgConfirm') settleConfirm(false);
@@ -1196,7 +1364,7 @@ document.addEventListener('click', async (e) => {
 
   const btn = e.target.closest('button[data-act]');
   if (btn) {
-    if (busy) { toast('正在执行,先等它跑完'); return; }
+    if (busy) { toast(tr('正在执行,先等它跑完')); return; }
     const id = btn.dataset.id;
     try {
       switch (btn.dataset.act) {
@@ -1243,6 +1411,7 @@ document.addEventListener('keydown', (e) => {
 
 setInterval(() => { if (!busy) loadJobs(); }, 10000);
 
+applyStatic();
 loadJobs();
 loadProjects();
 if (location.hash.startsWith('#job=')) openJob(decodeURIComponent(location.hash.slice(5)));
